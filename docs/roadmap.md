@@ -79,14 +79,14 @@ flowchart TD
 ---
 
 ### Phase 3: Database Models & SQLite Storage Engine
-- **Status:** ⏳ **NOT STARTED (Next Phase)**
+- **Status:** **COMPLETED (100%)**
 - **Objective:** Implement persistent relational storage for batches, time-series telemetry, weight loss history, vision classifications, predictions, and notifications.
 - **Deliverables:**
-  - [ ] `backend/database.py`: SQLite engine, connection pooling, and session generator.
-  - [ ] `backend/models.py`: SQLAlchemy ORM classes (`Batch`, `AmbientTelemetry`, `WeightReading`, `VisionAssessment`, `Prediction`, `NotificationLog`).
-  - [ ] `backend/crud.py`: Helper functions for inserting readings, fetching latest state, and computing historical slopes.
-  - [ ] `tests/test_database.py`: Tests for schema creation, foreign key constraints, and query retrieval.
-- **Verification:** Automated tests verify database creation and CRUD operations in an isolated test database.
+  - [x] `backend/database.py`: SQLite engine, connection pooling, and session generator.
+  - [x] `backend/models.py`: SQLAlchemy ORM classes (`Batch`, `AmbientTelemetry`, `WeightReading`, `VisionAssessment`, `Prediction`, `NotificationLog`).
+  - [x] `backend/crud.py`: Helper functions for inserting readings, fetching latest state, and computing historical slopes.
+  - [x] `tests/test_database.py`: Tests for schema creation, foreign key constraints, and query retrieval.
+- **Verification:** 6/6 automated unit tests passing (`pytest tests/test_database.py`). All 11 project tests green.
 
 ---
 

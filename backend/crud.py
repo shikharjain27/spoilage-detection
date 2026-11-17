@@ -1,0 +1,249 @@
+"""Database CRUD utilities and query operations."""
+
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional
+import json
+from sqlalchemy.orm import Session
+from sqlalchemy import desc, func
+
+from backend import models, schemas
+
+
+def create_batch(
+    db: Session,
+    batch_id: str,
+    name: str,
+    initial_weight_g: float,
+    source_type: str = "simulated",
+) -> models.Batch:
+    """Create or overwrite a produce batch."""
+    existing = db.query(models.Batch).filter(models.Batch.id == batch_id).first()
+    if existing:
+        existing.name = name
+        existing.initial_weight_g = initial_weight_g
+        existing.source_type = source_type
+        existing.status = "active"
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    batch = models.Batch(
+        id=batch_id,
+        name=name,
+        initial_weight_g=initial_weight_g,
+        source_type=source_type,
+        status="active",
+    )
+    db.add(batch)
+    db.commit()
+    db.refresh(batch)
+    return batch
+
+
+def get_batch(db: Session, batch_id: str) -> Optional[models.Batch]:
+    """Retrieve batch by ID."""
+    return db.query(models.Batch).filter(models.Batch.id == batch_id).first()
+
+
+def get_all_batches(db: Session, status: Optional[str] = None) -> List[models.Batch]:
+    """Retrieve all batches, optionally filtered by status."""
+    query = db.query(models.Batch)
+    if status:
+        query = query.filter(models.Batch.status == status)
+    return query.order_by(models.Batch.id).all()
+
+
+def log_ambient_telemetry(db: Session, telemetry: schemas.AmbientTelemetry) -> models.AmbientTelemetry:
+    """Insert an ambient telemetry reading."""
+    record = models.AmbientTelemetry(
+        ts=telemetry.ts,
+        temp_c=telemetry.temp_c,
+        rh_pct=telemetry.rh_pct,
+        gas_res_ohm=telemetry.gas_res_ohm,
+        co2_ppm=telemetry.co2_ppm,
+        source=telemetry.source or "live",
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def get_latest_ambient(db: Session) -> Optional[models.AmbientTelemetry]:
+    """Get the most recent ambient telemetry reading."""
+    return db.query(models.AmbientTelemetry).order_by(desc(models.AmbientTelemetry.ts)).first()
+
+
+def get_ambient_history(db: Session, hours: float = 24.0) -> List[models.AmbientTelemetry]:
+    """Get ambient telemetry records within the past N hours."""
+    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    return (
+        db.query(models.AmbientTelemetry)
+        .filter(models.AmbientTelemetry.ts >= since)
+        .order_by(models.AmbientTelemetry.ts)
+        .all()
+    )
+
+
+def log_weight_reading(db: Session, weight_data: schemas.BatchWeight) -> models.WeightReading:
+    """Insert a weight reading and compute cumulative weight loss percentage."""
+    batch = get_batch(db, weight_data.batch_id)
+    loss_pct = 0.0
+    if batch and batch.initial_weight_g > 0:
+        loss_pct = max(0.0, ((batch.initial_weight_g - weight_data.weight_g) / batch.initial_weight_g) * 100.0)
+
+    record = models.WeightReading(
+        batch_id=weight_data.batch_id,
+        ts=weight_data.ts,
+        weight_g=weight_data.weight_g,
+        weight_loss_pct=round(loss_pct, 2),
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def get_latest_weight(db: Session, batch_id: str) -> Optional[models.WeightReading]:
+    """Get the latest weight reading for a given batch."""
+    return (
+        db.query(models.WeightReading)
+        .filter(models.WeightReading.batch_id == batch_id)
+        .order_by(desc(models.WeightReading.ts))
+        .first()
+    )
+
+
+def calculate_weight_loss_rate(db: Session, batch_id: str, hours: float = 24.0) -> float:
+    """Calculate the weight loss rate (% per day) over the specified time window."""
+    readings = (
+        db.query(models.WeightReading)
+        .filter(models.WeightReading.batch_id == batch_id)
+        .order_by(models.WeightReading.ts)
+        .all()
+    )
+    if len(readings) < 2:
+        return 0.0
+
+    first = readings[0]
+    last = readings[-1]
+    time_delta_hours = (last.ts - first.ts).total_seconds() / 3600.0
+    if time_delta_hours <= 0:
+        return 0.0
+
+    pct_loss_diff = last.weight_loss_pct - first.weight_loss_pct
+    daily_rate = (pct_loss_diff / time_delta_hours) * 24.0
+    return max(0.0, round(daily_rate, 2))
+
+
+def log_vision_assessment(
+    db: Session,
+    batch_id: str,
+    ts: datetime,
+    image_path: str,
+    ripeness_stage: float,
+    confidence: float = 1.0,
+    brown_spot_ratio: float = 0.0,
+) -> models.VisionAssessment:
+    """Record a camera ripeness assessment."""
+    record = models.VisionAssessment(
+        batch_id=batch_id,
+        ts=ts,
+        image_path=image_path,
+        ripeness_stage=ripeness_stage,
+        confidence=confidence,
+        brown_spot_ratio=brown_spot_ratio,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def get_latest_vision(db: Session, batch_id: str) -> Optional[models.VisionAssessment]:
+    """Retrieve the most recent vision classification for a batch."""
+    return (
+        db.query(models.VisionAssessment)
+        .filter(models.VisionAssessment.batch_id == batch_id)
+        .order_by(desc(models.VisionAssessment.ts))
+        .first()
+    )
+
+
+def save_prediction(
+    db: Session,
+    batch_id: str,
+    ts: datetime,
+    predicted_rsl_days: float,
+    urgency_rank: int,
+    recommendation_code: str,
+    recommendation_text: str,
+    primary_driver: Optional[str] = None,
+    factor_breakdown: Optional[dict] = None,
+) -> models.Prediction:
+    """Save an RSL prediction and Sell-First ranking."""
+    record = models.Prediction(
+        batch_id=batch_id,
+        ts=ts,
+        predicted_rsl_days=predicted_rsl_days,
+        urgency_rank=urgency_rank,
+        recommendation_code=recommendation_code,
+        recommendation_text=recommendation_text,
+        primary_driver=primary_driver,
+        factor_breakdown_json=json.dumps(factor_breakdown) if factor_breakdown else None,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def get_latest_predictions(db: Session) -> List[models.Prediction]:
+    """Get the latest prediction for each active batch, ordered by urgency rank (1 = most urgent)."""
+    subquery = (
+        db.query(models.Prediction.batch_id, func.max(models.Prediction.ts).label("max_ts"))
+        .group_by(models.Prediction.batch_id)
+        .subquery()
+    )
+    return (
+        db.query(models.Prediction)
+        .join(subquery, (models.Prediction.batch_id == subquery.c.batch_id) & (models.Prediction.ts == subquery.c.max_ts))
+        .order_by(models.Prediction.urgency_rank)
+        .all()
+    )
+
+
+def log_notification(
+    db: Session,
+    batch_id: Optional[str],
+    ts: datetime,
+    urgency_level: str,
+    subject: str,
+    body: str,
+    recipient: str = "vendor@local",
+    status: str = "MOCK_DISPLAYED",
+) -> models.NotificationLog:
+    """Save an automated notification dispatch record."""
+    record = models.NotificationLog(
+        batch_id=batch_id,
+        ts=ts,
+        urgency_level=urgency_level,
+        subject=subject,
+        body=body,
+        recipient=recipient,
+        status=status,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def get_recent_notifications(db: Session, limit: int = 20) -> List[models.NotificationLog]:
+    """Retrieve recent notification records."""
+    return (
+        db.query(models.NotificationLog)
+        .order_by(desc(models.NotificationLog.ts))
+        .limit(limit)
+        .all()
+    )
