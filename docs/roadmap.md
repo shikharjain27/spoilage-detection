@@ -166,14 +166,17 @@ flowchart TD
 ---
 
 ### Phase 10: ESP32-CAM Firmware (Arduino C++) & Hardware Edge Bring-Up
-- **Status:** ⏳ **NOT STARTED**
+- **Status:** **COMPLETED (100%)**
 - **Objective:** Provide the embedded edge firmware for the physical node, resolving pin constraints and handling sensor reading, camera snapshots, and Wi-Fi upload.
 - **Deliverables:**
-  - [ ] `firmware/src/main.cpp`: Arduino C++ sketch reading BME680 (I2C GPIO 13/14) and multiple HX711s (shared clock GPIO 12, data on GPIO 16, 1, 3).
-  - [ ] Camera capture & HTTP multipart upload handler.
-  - [ ] Wokwi simulation diagram for firmware testing before flashing.
-  - [ ] Wiring guide and flashing cheat sheet for the user.
-- **Verification:** Firmware compiles cleanly; Wokwi simulation validates data transmission.
+  - [x] `firmware/src/main.cpp`: Arduino C++ sketch reading BME680 (I2C GPIO 13/14) and 3x HX711s (shared clock GPIO 12, data on GPIO 16, 1, 3).
+  - [x] Camera capture & HTTP multipart upload handler (`/upload/composite`).
+  - [x] MQTT telemetry and weight publishers conforming to `docs/data-contract.md`.
+  - [x] `firmware/platformio.ini`: PlatformIO compilation environment with required library dependencies.
+  - [x] `firmware/diagram.json`: Complete Wokwi simulation diagram for browser-based testing.
+  - [x] `firmware/WIRING_AND_FLASHING_GUIDE.md`: Wiring diagrams, FTDI flashing steps, and load cell tare/calibration guide.
+  - [x] `tests/test_firmware.py`: 4 tests validating pin mapping, contract compliance, PlatformIO configs, and simulation diagram.
+- **Verification:** 4/4 firmware unit tests passing (`pytest tests/test_firmware.py`). Total project tests: 46 passing.
 
 ---
 

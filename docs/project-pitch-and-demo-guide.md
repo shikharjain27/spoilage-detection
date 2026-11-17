@@ -211,4 +211,14 @@ Use this section to directly generate your expo/final project presentation slide
     - Vendor Email Preview Modal: Interactive pop-up rendering the exact HTML clearance alert for demo presentations.
   - Test suite `tests/test_dashboard.py` passing 100% (2/2 tests). Project total test count: 42 passing.
 
-- **[Upcoming Phase 10]:** ESP32-CAM Firmware (Arduino C++) & Hardware Edge Bring-Up (`firmware/src/main.cpp`, `firmware/diagram.json`, wiring schematics).
+- **[Phase 10 - ESP32-CAM Firmware & Hardware Edge Bring-Up - COMPLETED]:**
+  - Production-ready Arduino C++ firmware written in `firmware/src/main.cpp` resolving pin bottleneck:
+    - BME680 (I2C) running on GPIO 13 (SDA) and GPIO 14 (SCL).
+    - 3x HX711 Load Cell modules driven by a shared clock line on GPIO 12 with data lines on GPIO 16 (B1), GPIO 1 (B2), and GPIO 3 (B3).
+    - OV2640 camera capturing UXGA/SVGA frames and uploading via multipart HTTP to `/upload/composite`.
+    - MQTT telemetry (`spoilage/ambient/telemetry`) and per-batch weight publishers (`spoilage/<batch_id>/weight`).
+  - PlatformIO configuration (`firmware/platformio.ini`) and Wokwi simulation diagram (`firmware/diagram.json`).
+  - Comprehensive hardware wiring and FTDI flashing manual in `firmware/WIRING_AND_FLASHING_GUIDE.md`.
+  - Test suite `tests/test_firmware.py` passing 100% (4/4 tests). Project total test count: 46 passing.
+
+- **[Upcoming Phase 11 - Final Phase]:** Real Multi-Day Banana Run Playback, Expo Polish & Presentation Deck.

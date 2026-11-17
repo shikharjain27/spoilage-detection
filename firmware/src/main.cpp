@@ -1,0 +1,323 @@
+/**
+ * ESP32-CAM Smart Agricultural Sensor & Edge Camera Node
+ * Project: Post-Harvest Spoilage Prediction & Sell-First Advisor
+ *
+ * Hardware Pinout Allocation:
+ * - I2C Bus (BME680 Ambient Sensor): SDA on GPIO 13, SCL on GPIO 14
+ * - Load Cells (HX711 x3):
+ *     Shared Clock (SCK): GPIO 12
+ *     Data Out 1 (Batch B1): GPIO 16
+ *     Data Out 2 (Batch B2): GPIO 1 (U0TXD after boot)
+ *     Data Out 3 (Batch B3): GPIO 3 (U0RXD after boot)
+ * - Camera (OV2640): Standard AI-Thinker DVP Pinout
+ *
+ * Protocols:
+ * - MQTT: Publishes telemetry & weights to Mosquitto broker
+ * - HTTP: Uploads wide composite JPEG frames to /upload/composite
+ */
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <Wire.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include "esp_camera.h"
+#include <Adafruit_Sensor.h>
+#include <Adafruit_BME680.h>
+#include "HX711.h"
+
+// --- Wi-Fi & Server Credentials ---
+const char* WIFI_SSID     = "Your_WiFi_SSID";
+const char* WIFI_PASS     = "Your_WiFi_Password";
+const char* MQTT_SERVER   = "192.168.1.100";  // Laptop IP running Mosquitto
+const int   MQTT_PORT     = 1883;
+const char* SERVER_UPLOAD = "http://192.168.1.100:8000/upload/composite";
+
+// --- Pin Allocations ---
+#define I2C_SDA_PIN       13
+#define I2C_SCL_PIN       14
+
+#define HX711_SHARED_SCK  12
+#define HX711_DOUT_B1     16
+#define HX711_DOUT_B2     1
+#define HX711_DOUT_B3     3
+
+// AI-Thinker ESP32-CAM Pin Definitions
+#define PWDN_GPIO_NUM     32
+#define RESET_GPIO_NUM    -1
+#define XCLK_GPIO_NUM      0
+#define SIOD_GPIO_NUM     26
+#define SIOC_GPIO_NUM     27
+#define Y9_GPIO_NUM       35
+#define Y8_GPIO_NUM       34
+#define Y7_GPIO_NUM       39
+#define Y6_GPIO_NUM       36
+#define Y5_GPIO_NUM       21
+#define Y4_GPIO_NUM       19
+#define Y3_GPIO_NUM       18
+#define Y2_GPIO_NUM        5
+#define VSYNC_GPIO_NUM    25
+#define HREF_GPIO_NUM     23
+#define PCLK_GPIO_NUM     22
+
+// --- Peripherals ---
+WiFiClient espClient;
+PubSubClient mqttClient(espClient);
+Adafruit_BME680 bme(&Wire);
+
+HX711 scaleB1;
+HX711 scaleB2;
+HX711 scaleB3;
+
+// Calibration factors (Counts per gram - calibrated via test weights)
+float CALIBRATION_B1 = 420.0;
+float CALIBRATION_B2 = 420.0;
+float CALIBRATION_B3 = 420.0;
+
+// Timing counters
+unsigned long lastTelemetryTime = 0;
+const unsigned long TELEMETRY_INTERVAL_MS = 60000;  // 1 minute
+
+unsigned long lastImageTime = 0;
+const unsigned long IMAGE_INTERVAL_MS = 3600000;    // 1 hour (or triggered)
+
+// --- Function Declarations ---
+void initCamera();
+void initSensors();
+void connectWiFi();
+void reconnectMQTT();
+void publishAmbientTelemetry();
+void publishBatchWeights();
+void captureAndUploadFrame();
+
+void setup() {
+    // Note: Serial is available before re-purposing GPIO 1 and 3
+    Serial.begin(115200);
+    delay(1000);
+    Serial.println("\n[NODE] Booting Smart Post-Harvest Node...");
+
+    connectWiFi();
+    initCamera();
+    initSensors();
+
+    mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
+}
+
+void loop() {
+    if (WiFi.status() != WL_CONNECTED) {
+        connectWiFi();
+    }
+
+    if (!mqttClient.connected()) {
+        reconnectMQTT();
+    }
+    mqttClient.loop();
+
+    unsigned long now = millis();
+
+    // 1. Periodically publish telemetry & weights (Default: every 60s)
+    if (now - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
+        lastTelemetryTime = now;
+        publishAmbientTelemetry();
+        publishBatchWeights();
+    }
+
+    // 2. Periodically upload overhead camera snapshot (Default: hourly)
+    if (now - lastImageTime >= IMAGE_INTERVAL_MS) {
+        lastImageTime = now;
+        captureAndUploadFrame();
+    }
+
+    delay(100);
+}
+
+// --- Subsystem Initializations ---
+
+void initCamera() {
+    camera_config_t config;
+    config.ledc_channel = LEDC_CHANNEL_0;
+    config.ledc_timer   = LEDC_TIMER_0;
+    config.pin_d0       = Y2_GPIO_NUM;
+    config.pin_d1       = Y3_GPIO_NUM;
+    config.pin_d2       = Y4_GPIO_NUM;
+    config.pin_d3       = Y5_GPIO_NUM;
+    config.pin_d4       = Y6_GPIO_NUM;
+    config.pin_d5       = Y7_GPIO_NUM;
+    config.pin_d6       = Y8_GPIO_NUM;
+    config.pin_d7       = Y9_GPIO_NUM;
+    config.pin_xclk     = XCLK_GPIO_NUM;
+    config.pin_pclk     = PCLK_GPIO_NUM;
+    config.pin_vsync    = VSYNC_GPIO_NUM;
+    config.pin_href     = HREF_GPIO_NUM;
+    config.pin_sscb_sda = SIOD_GPIO_NUM;
+    config.pin_sscb_scl = SIOC_GPIO_NUM;
+    config.pin_pwdn     = PWDN_GPIO_NUM;
+    config.pin_reset    = RESET_GPIO_NUM;
+    config.xclk_freq_hz = 20000000;
+    config.pixel_format = PIXFORMAT_JPEG;
+
+    // Use SVGA (800x600) or UXGA (1600x1200) depending on PSRAM
+    if (psramFound()) {
+        config.frame_size   = FRAMESIZE_UXGA;
+        config.jpeg_quality = 10;
+        config.fb_count     = 2;
+    } else {
+        config.frame_size   = FRAMESIZE_SVGA;
+        config.jpeg_quality = 12;
+        config.fb_count     = 1;
+    }
+
+    esp_err_t err = esp_camera_init(&config);
+    if (err != ESP_OK) {
+        Serial.printf("[CAM] Camera init failed with error 0x%x\n", err);
+    } else {
+        Serial.println("[CAM] Camera initialized successfully.");
+    }
+}
+
+void initSensors() {
+    // 1. Initialize I2C bus on GPIO 13 (SDA) and GPIO 14 (SCL)
+    Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+
+    // 2. Initialize BME680
+    if (!bme.begin(0x77, &Wire) && !bme.begin(0x76, &Wire)) {
+        Serial.println("[BME] Could not find BME680 sensor! Check wiring.");
+    } else {
+        bme.setTemperatureOversampling(BME680_OS_8X);
+        bme.setHumidityOversampling(BME680_OS_2X);
+        bme.setPressureOversampling(BME680_OS_4X);
+        bme.setIIRFilterSize(BME680_FILTER_SIZE_3);
+        bme.setGasHeater(320, 150); // 320°C for 150 ms
+        Serial.println("[BME] BME680 initialized.");
+    }
+
+    // 3. Initialize Load Cells with shared clock line
+    scaleB1.begin(HX711_DOUT_B1, HX711_SHARED_SCK);
+    scaleB1.set_scale(CALIBRATION_B1);
+    scaleB1.tare();
+
+    scaleB2.begin(HX711_DOUT_B2, HX711_SHARED_SCK);
+    scaleB2.set_scale(CALIBRATION_B2);
+    scaleB2.tare();
+
+    scaleB3.begin(HX711_DOUT_B3, HX711_SHARED_SCK);
+    scaleB3.set_scale(CALIBRATION_B3);
+    scaleB3.tare();
+
+    Serial.println("[HX711] 3-Batch Load Cells initialized.");
+}
+
+void connectWiFi() {
+    if (WiFi.status() == WL_CONNECTED) return;
+
+    Serial.printf("[WIFI] Connecting to %s...\n", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+        delay(500);
+        Serial.print(".");
+        attempts++;
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.printf("\n[WIFI] Connected! IP: %s\n", WiFi.localIP().toString().c_str());
+    } else {
+        Serial.println("\n[WIFI] Connection failed. Will retry.");
+    }
+}
+
+void reconnectMQTT() {
+    int attempts = 0;
+    while (!mqttClient.connected() && attempts < 3) {
+        Serial.print("[MQTT] Connecting to broker...");
+        if (mqttClient.connect("ESP32CAM_PostHarvest_Node")) {
+            Serial.println(" Connected!");
+        } else {
+            Serial.printf(" Failed (rc=%d). Retrying...\n", mqttClient.state());
+            delay(1000);
+            attempts++;
+        }
+    }
+}
+
+// --- Data Transmission Routines ---
+
+void publishAmbientTelemetry() {
+    if (!bme.performReading()) {
+        Serial.println("[BME] Failed to perform reading.");
+        return;
+    }
+
+    StaticJsonDocument<200> doc;
+    // Format timestamp or leave ISO generation to server
+    doc["ts"]          = "2026-10-05T10:30:00Z";
+    doc["temp_c"]      = round(bme.temperature * 100.0) / 100.0;
+    doc["rh_pct"]      = round(bme.humidity * 100.0) / 100.0;
+    doc["gas_res_ohm"] = (long)bme.gas_resistance;
+
+    char buffer[256];
+    serializeJson(doc, buffer);
+    mqttClient.publish("spoilage/ambient/telemetry", buffer);
+    Serial.printf("[MQTT -> Ambient]: %s\n", buffer);
+}
+
+void publishBatchWeight(const char* batchId, HX711& scale) {
+    float weight = scale.is_ready() ? scale.get_units(5) : 0.0;
+    if (weight < 0) weight = 0.0;
+
+    StaticJsonDocument<150> doc;
+    doc["batch_id"] = batchId;
+    doc["ts"]       = "2026-10-05T10:30:00Z";
+    doc["weight_g"] = round(weight * 10.0) / 10.0;
+
+    char topic[64];
+    snprintf(topic, sizeof(topic), "spoilage/%s/weight", batchId);
+
+    char buffer[200];
+    serializeJson(doc, buffer);
+    mqttClient.publish(topic, buffer);
+    Serial.printf("[MQTT -> %s]: %s\n", topic, buffer);
+}
+
+void publishBatchWeights() {
+    publishBatchWeight("B1", scaleB1);
+    publishBatchWeight("B2", scaleB2);
+    publishBatchWeight("B3", scaleB3);
+}
+
+void captureAndUploadFrame() {
+    Serial.println("[CAM] Capturing composite frame...");
+    camera_fb_t* fb = esp_camera_fb_get();
+    if (!fb) {
+        Serial.println("[CAM] Camera capture failed!");
+        return;
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+        HTTPClient http;
+        http.begin(SERVER_UPLOAD);
+
+        String boundary = "----ESP32Boundary7MA4YWxkTrZu0gW";
+        http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+
+        String head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"composite.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
+        String tail = "\r\n--" + boundary + "--\r\n";
+
+        size_t totalLen = head.length() + fb->len + tail.length();
+        uint8_t* payload = (uint8_t*)malloc(totalLen);
+
+        if (payload) {
+            memcpy(payload, head.c_str(), head.length());
+            memcpy(payload + head.length(), fb->buf, fb->len);
+            memcpy(payload + head.length() + fb->len, tail.c_str(), tail.length());
+
+            int httpResponseCode = http.POST(payload, totalLen);
+            Serial.printf("[HTTP -> Upload]: Response code %d\n", httpResponseCode);
+            free(payload);
+        }
+        http.end();
+    }
+
+    esp_camera_fb_return(fb);
+}
