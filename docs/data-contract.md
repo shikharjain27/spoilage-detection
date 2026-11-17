@@ -1,0 +1,85 @@
+# Data Contract Specification
+
+This document defines the frozen data exchange formats between the sensing layer (hardware node and software simulator) and the server backend. Any changes to these formats affect all layers and must be synchronized with `PROJECT_CONTEXT.md` (§4.2).
+
+---
+
+## 1. Ambient Telemetry (Shared across all batches)
+
+- **Transport:** MQTT
+- **Topic:** `spoilage/ambient/telemetry`
+- **Cadence:** Published roughly once per minute; aggregated server-side into 15-minute windows.
+- **Payload Format:** JSON
+
+```json
+{
+  "ts": "2026-10-05T10:30:00Z",
+  "temp_c": 27.4,
+  "rh_pct": 68.2,
+  "gas_res_ohm": 41250
+}
+```
+
+### Fields
+| Field | Type | Unit | Description |
+|---|---|---|---|
+| `ts` | string (ISO 8601 UTC) | — | Timestamp of sensor reading |
+| `temp_c` | float | °C | Ambient temperature measured by BME680 |
+| `rh_pct` | float | % | Relative humidity measured by BME680 |
+| `gas_res_ohm` | integer / float | Ohms ($\Omega$) | Gas sensor resistance measured by BME680 (lower = higher VOCs/ethylene) |
+
+---
+
+## 2. Per-Batch Weight
+
+- **Transport:** MQTT
+- **Topic:** `spoilage/<batch_id>/weight` (e.g. `spoilage/B1/weight`, `spoilage/B2/weight`, `spoilage/B3/weight`)
+- **Cadence:** Published roughly once per minute.
+- **Payload Format:** JSON
+
+```json
+{
+  "batch_id": "B1",
+  "ts": "2026-10-05T10:30:00Z",
+  "weight_g": 1043.6
+}
+```
+
+### Fields
+| Field | Type | Unit | Description |
+|---|---|---|---|
+| `batch_id` | string | — | Identifier of the monitored batch (`B1`, `B2`, `B3`, etc.) |
+| `ts` | string (ISO 8601 UTC) | — | Timestamp of load cell reading |
+| `weight_g` | float | grams | Calibrated batch weight from load cell + HX711 |
+
+---
+
+## 3. Image Upload
+
+- **Transport:** HTTP POST
+- **Endpoint:** `POST /upload/<batch_id>` or `POST /upload/composite`
+- **Cadence:** Every 1–3 hours during live runs; on demand or scrubbed during simulation.
+- **Body:** `multipart/form-data` containing the image file under field `image` (JPEG format).
+- **Behavior:**
+  - If uploaded to `/upload/composite`, the server crops the image into predefined per-batch ROIs (`B1`, `B2`, `B3`) and submits each crop to the vision classifier.
+  - If uploaded directly to `/upload/<batch_id>`, the server treats the payload as an individual pre-cropped batch image.
+
+---
+
+## 4. Simulated / Demo-Only Extensions
+
+For simulation and demo replay tracks, payloads may include optional metadata fields:
+
+```json
+{
+  "ts": "2026-10-05T10:30:00Z",
+  "temp_c": 31.5,
+  "rh_pct": 82.0,
+  "gas_res_ohm": 28400,
+  "co2_ppm": 650,
+  "source": "simulated"
+}
+```
+
+- `source`: Must be one of `"live"`, `"recorded"`, or `"simulated"`.
+- `co2_ppm`: Optional simulated field for judge demonstrations. **Must not be required or assumed by live hardware firmware.**
