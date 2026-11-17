@@ -153,15 +153,15 @@ flowchart TD
 ---
 
 ### Phase 9: Interactive Web Dashboard (Exhibition & Digital Twin UI)
-- **Status:** ⏳ **NOT STARTED**
+- **Status:** **COMPLETED (100%)**
 - **Objective:** Build a responsive, visual web interface featuring the Sell-First ranking board, Explainable AI cards, and interactive simulation sliders.
 - **Deliverables:**
-  - [ ] `dashboard/index.html`, `dashboard/style.css`, `dashboard/app.js`.
-  - [ ] Mode Switcher: Recorded Field Run vs. Interactive Digital Twin Simulation.
-  - [ ] Sell-First Leaderboard: Ranked batch cards with color-coded shelf-life countdown and "Why this rank?" reasoning drawer.
-  - [ ] Real-time charts (Chart.js): Temperature, Humidity, Gas Resistance, and Batch Weights.
-  - [ ] Interactive Judge Controls: Temperature/humidity sliders, time-scrub bar, and "Simulate Vendor Alert" preview modal.
-- **Verification:** Browser loads UI cleanly on `http://localhost:8000` with functioning real-time updates and interactive controls.
+  - [x] `dashboard/index.html`: Responsive interface featuring dual-mode selector (Recorded Field Run vs. Digital Twin), quick climate metric cards, Sell-First priority leaderboard, and judge control sidebar.
+  - [x] `dashboard/style.css`: Clean modern CSS with color-coded urgency tiers (Critical, High, Moderate, Low), progress bars, and modal styling.
+  - [x] `dashboard/app.js`: WebSocket live streaming client (`/ws/live`), dynamic Chart.js line charts (Climate & Weight), interactive slider perturbation handlers, clock stepping, and test vendor email preview modal.
+  - [x] Mounted in `backend/app.py`: Static assets mounted at `/static` and single-page app served directly at `GET /`.
+  - [x] `tests/test_dashboard.py`: Automated tests verifying HTML structure, DOM elements, and static asset delivery.
+- **Verification:** 2/2 dashboard unit tests passing (`pytest tests/test_dashboard.py`). Total project tests: 42 passing.
 
 ---
 

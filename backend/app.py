@@ -20,6 +20,7 @@ from PIL import Image
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from backend.database import get_db, init_db, SessionLocal
@@ -138,6 +139,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount static files and frontend
+app.mount("/static", StaticFiles(directory=str(DASHBOARD_DIR)), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def serve_dashboard():
+    """Serve the interactive single-page dashboard."""
+    index_file = DASHBOARD_DIR / "index.html"
+    if not index_file.exists():
+        raise HTTPException(status_code=404, detail="Dashboard index.html not found")
+    return FileResponse(index_file)
 
 
 # --- System Status Endpoints ---

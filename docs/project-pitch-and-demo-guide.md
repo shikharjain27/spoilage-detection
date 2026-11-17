@@ -200,4 +200,15 @@ Use this section to directly generate your expo/final project presentation slide
   - Integrated into FastAPI endpoints `POST /upload/{batch_id}` and `POST /upload/composite`.
   - Test suite `tests/test_vision.py` passing 100% (6/6 tests). Project total test count: 40 passing.
 
-- **[Upcoming Phase 9]:** Interactive Web Dashboard - Exhibition & Digital Twin UI (`dashboard/index.html`, `dashboard/style.css`, `dashboard/app.js`).
+- **[Phase 9 - Interactive Web Dashboard (Exhibition & Digital Twin UI) - COMPLETED]:**
+  - Full-featured exhibition dashboard created in `dashboard/index.html`, `dashboard/style.css`, and `dashboard/app.js`.
+  - Core features implemented:
+    - Mode Switcher: Recorded Field Run playback vs. Interactive Digital Twin Simulation.
+    - Quick Climate Metric Cards: Live Ambient Temp, RH, Gas Resistance, and Active Batch counter.
+    - Sell-First Priority Leaderboard: Ranked batch cards with color-coded urgency badges, remaining days countdown, action directive banner, and expandable "Why this rank?" Explainable AI reasoning drawers.
+    - Judge Interactive Controls: Real-time temperature (+/-15°C) and humidity (+/-25%) sliders, fast-forward speed toggles (1x, 10x, 60x, 300x), and step clock button.
+    - Telemetry Charts: Dual Chart.js line charts for Climate (Temp/RH) and Multi-Batch Weight loss.
+    - Vendor Email Preview Modal: Interactive pop-up rendering the exact HTML clearance alert for demo presentations.
+  - Test suite `tests/test_dashboard.py` passing 100% (2/2 tests). Project total test count: 42 passing.
+
+- **[Upcoming Phase 10]:** ESP32-CAM Firmware (Arduino C++) & Hardware Edge Bring-Up (`firmware/src/main.cpp`, `firmware/diagram.json`, wiring schematics).

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Post-Harvest Spoilage Prediction & Sell-First Advisor</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Chart.js for real-time telemetry line charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <!-- Top Navigation & Header -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <span class="brand-icon">🍌</span>
+      <div>
+        <h1>Post-Harvest Spoilage Prediction</h1>
+        <p class="tagline">Sell-First Priority & Retail Loss Prevention Advisor</p>
+      </div>
+    </div>
+
+    <!-- Mode Selector & Live Status Indicator -->
+    <div class="nav-controls">
+      <div class="mode-toggle">
+        <button id="mode-sim-btn" class="mode-btn active" onclick="switchMode('simulated')">Interactive Digital Twin</button>
+        <button id="mode-field-btn" class="mode-btn" onclick="switchMode('recorded')">Recorded Field Run</button>
+      </div>
+      <div class="status-pill">
+        <span class="status-dot pulse"></span>
+        <span id="connection-status">Live Connected</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-container">
+    <!-- Quick Ambient Climate Cards -->
+    <section class="metrics-grid">
+      <div class="card metric-card">
+        <div class="metric-header">
+          <span class="metric-title">Ambient Temperature</span>
+          <span class="metric-icon">🌡️</span>
+        </div>
+        <div class="metric-body">
+          <span class="metric-value" id="val-temp">--.-</span>
+          <span class="metric-unit">°C</span>
+        </div>
+        <div class="metric-sub" id="sub-temp">Optimal Storage: 20°C</div>
+      </div>
+
+      <div class="card metric-card">
+        <div class="metric-header">
+          <span class="metric-title">Relative Humidity</span>
+          <span class="metric-icon">💧</span>
+        </div>
+        <div class="metric-body">
+          <span class="metric-value" id="val-rh">--.-</span>
+          <span class="metric-unit">%</span>
+        </div>
+        <div class="metric-sub" id="sub-rh">Target: 80% - 90% RH</div>
+      </div>
+
+      <div class="card metric-card">
+        <div class="metric-header">
+          <span class="metric-title">Gas / VOC Resistance</span>
+          <span class="metric-icon">💨</span>
+        </div>
+        <div class="metric-body">
+          <span class="metric-value" id="val-gas">--.-</span>
+          <span class="metric-unit">kΩ</span>
+        </div>
+        <div class="metric-sub" id="sub-gas">Ethylene & VOC Accumulation</div>
+      </div>
+
+      <div class="card metric-card">
+        <div class="metric-header">
+          <span class="metric-title">Active Batches</span>
+          <span class="metric-icon">📦</span>
+        </div>
+        <div class="metric-body">
+          <span class="metric-value" id="val-batches">3</span>
+          <span class="metric-unit">Batches</span>
+        </div>
+        <div class="metric-sub" id="sub-batches">Dynamic FEFO Ranking Active</div>
+      </div>
+    </section>
+
+    <!-- Main Content: Sell-First Leaderboard & Digital Twin Controls -->
+    <div class="main-layout">
+      <!-- Left Column: Sell-First Priority Leaderboard (Core Value) -->
+      <section class="leaderboard-section">
+        <div class="section-header">
+          <div>
+            <h2>Sell-First Inventory Leaderboard</h2>
+            <p class="section-desc">Batches ranked dynamically by shortest remaining shelf life (FEFO)</p>
+          </div>
+          <button class="btn btn-secondary" onclick="fetchBatchData()">↻ Refresh Rankings</button>
+        </div>
+
+        <div id="leaderboard-cards" class="cards-list">
+          <!-- Dynamically populated batch cards with XAI reasoning drawers -->
+          <div class="loading-placeholder">Loading batch analytics and predictions...</div>
+        </div>
+      </section>
+
+      <!-- Right Column: Interactive Digital Twin & Booth Demonstration Panel -->
+      <aside class="control-sidebar">
+        <!-- Judge Interactive Sliders (Simulation Mode) -->
+        <div class="card control-card" id="digital-twin-panel">
+          <div class="card-title">
+            <h3>🎛️ Digital Twin Controls</h3>
+            <span class="badge badge-info">Expo Interactive</span>
+          </div>
+          <p class="card-desc">Simulate ambient heat spikes or fast-forward time to demonstrate live re-ranking:</p>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Temperature Shift</span>
+              <strong id="temp-offset-disp">+0.0°C</strong>
+            </div>
+            <input type="range" id="slider-temp" min="-8" max="15" step="0.5" value="0" oninput="onSliderChange()">
+            <div class="slider-ticks"><span>Cool (-8°C)</span><span>Baseline</span><span>Heatwave (+15°C)</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Humidity Shift</span>
+              <strong id="rh-offset-disp">+0.0%</strong>
+            </div>
+            <input type="range" id="slider-rh" min="-25" max="20" step="1" value="0" oninput="onSliderChange()">
+            <div class="slider-ticks"><span>Dry (-25%)</span><span>Baseline</span><span>Humid (+20%)</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Simulation Fast-Forward</span>
+              <strong id="speed-disp">60x (1h / min)</strong>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm" onclick="setSpeed(1)">1x Realtime</button>
+              <button class="btn btn-sm" onclick="setSpeed(10)">10x</button>
+              <button class="btn btn-sm active" onclick="setSpeed(60)">60x</button>
+              <button class="btn btn-sm" onclick="setSpeed(300)">300x</button>
+            </div>
+          </div>
+
+          <div class="action-buttons">
+            <button class="btn btn-primary btn-block" onclick="stepSimulation()">⏩ Step Clock Forward</button>
+            <button class="btn btn-warning btn-block" onclick="triggerTestAlert()">🚨 Simulate Vendor Email Alert</button>
+          </div>
+        </div>
+
+        <!-- Live Booth Hardware Demonstration Helper -->
+        <div class="card control-card">
+          <div class="card-title">
+            <h3>📷 Live Camera & Edge Ingestion</h3>
+            <span class="badge badge-success">ESP32-CAM Node</span>
+          </div>
+          <p class="card-desc">Upload a wide overhead shelf photo or single batch image:</p>
+
+          <form id="upload-form" class="upload-box" onsubmit="handleImageUpload(event)">
+            <input type="file" id="image-input" accept="image/*" required>
+            <div class="select-row">
+              <label for="upload-target">Target:</label>
+              <select id="upload-target">
+                <option value="composite">Wide Shelf (Auto-Crop B1, B2, B3)</option>
+                <option value="B1">Batch B1 Crop</option>
+                <option value="B2">Batch B2 Crop</option>
+                <option value="B3">Batch B3 Crop</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-block">Analyze Ripeness & Re-Rank</button>
+          </form>
+          <div id="upload-feedback" class="upload-feedback"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Live Telemetry Time-Series Charts -->
+    <section class="charts-section card">
+      <div class="section-header">
+        <div>
+          <h2>Real-Time Environmental & Weight Telemetry</h2>
+          <p class="section-desc">Continuous monitoring of temperature, relative humidity, VOC resistance, and moisture transpiration</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-sm active" onclick="loadHistory(6)">6h</button>
+          <button class="btn btn-sm" onclick="loadHistory(24)">24h</button>
+          <button class="btn btn-sm" onclick="loadHistory(72)">3 Days</button>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-container">
+          <canvas id="climateChart"></canvas>
+        </div>
+        <div class="chart-container">
+          <canvas id="weightChart"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Vendor Alert Email Preview Modal (Expo Showcase) -->
+  <div id="email-modal" class="modal-backdrop" onclick="closeModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3>✉️ Automated Vendor Decision Notification</h3>
+        <button class="close-btn" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-email-body">
+        <!-- Rendered HTML email alert appears here -->
+      </div>
+      <div class="modal-footer">
+        <span class="modal-note">Dispatched via Smart Rule Engine to Warehouse Manager</span>
+        <button class="btn btn-secondary" onclick="closeModal()">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Post-Harvest Spoilage Prediction & Sell-First Advisor • Smart Agriculture IoT & Edge Intelligence</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
