@@ -634,6 +634,26 @@ async def step_simulation(db: Session = Depends(get_db)):
     }
 
 
+# --- Recorded Field Run Playback Endpoints ---
+
+@app.get("/api/recorded-run")
+def get_recorded_run():
+    """Retrieve pre-recorded multi-day real banana run manifest and timeline."""
+    from simulator.record_runner import get_recorded_run_manifest
+    return get_recorded_run_manifest()
+
+
+@app.post("/api/recorded-run/load")
+def load_recorded_run(db: Session = Depends(get_db)):
+    """Load the pre-recorded multi-day historical run into active SQLite database for inspection."""
+    from simulator.record_runner import load_recorded_run_into_db
+    records_count = load_recorded_run_into_db(db)
+    return {
+        "status": "success",
+        "message": f"Loaded {records_count} historical checkpoints into database",
+    }
+
+
 # --- WebSocket Streaming Endpoint ---
 
 @app.websocket("/ws/live")

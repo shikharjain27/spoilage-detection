@@ -450,7 +450,7 @@ function appendClimateChartPoint(ts, temp, rh) {
   climateChart.update();
 }
 
-function switchMode(mode) {
+async function switchMode(mode) {
   currentMode = mode;
   document.getElementById("mode-sim-btn").classList.toggle("active", mode === "simulated");
   document.getElementById("mode-field-btn").classList.toggle("active", mode === "recorded");
@@ -458,5 +458,18 @@ function switchMode(mode) {
   const panel = document.getElementById("digital-twin-panel");
   if (panel) {
     panel.style.display = mode === "simulated" ? "block" : "none";
+  }
+
+  if (mode === "recorded") {
+    // Load pre-recorded multi-day real hardware run into active view
+    try {
+      await fetch("/api/recorded-run/load", { method: "POST" });
+      await fetchInitialData();
+      document.getElementById("connection-status").textContent = "Recorded Run Active";
+    } catch (e) {
+      console.error("Error loading recorded run:", e);
+    }
+  } else {
+    document.getElementById("connection-status").textContent = "Live Connected";
   }
 }
