@@ -116,14 +116,14 @@ flowchart TD
 ---
 
 ### Phase 6: Sensor & Image Simulator (Digital Twin Core)
-- **Status:** ⏳ **NOT STARTED**
+- **Status:** **COMPLETED (100%)**
 - **Objective:** Create realistic parametric IoT and image data generators with fast-forward time compression for interactive expo demos.
 - **Deliverables:**
-  - [ ] `simulator/sensor_sim.py`: Ambient climate generator (temp, RH, gas resistance) with day/night oscillation, noise, and time acceleration (10x, 60x, 300x).
-  - [ ] `simulator/weight_sim.py`: Load cell simulator generating gradual transpiration curves across 3 distinct batches.
-  - [ ] `simulator/image_replay.py`: Sequential replay of day-indexed banana decay images (Mendeley/IEEE datasets).
-  - [ ] Interactive CLI / parameters interface for perturbation testing.
-- **Verification:** Simulator streams valid MQTT payloads matching `docs/data-contract.md` at accelerated speeds.
+  - [x] `simulator/sensor_sim.py`: Ambient climate generator (temp, RH, gas resistance) with day/night oscillation, noise, judge heating perturbation sliders, and time acceleration (10x, 60x, 300x).
+  - [x] `simulator/weight_sim.py`: Load cell simulator generating gradual transpiration curves across 3 distinct batches (`B1`, `B2`, `B3`).
+  - [x] `simulator/image_replay.py`: Sequential replay of day-indexed banana decay images with progressive visual stage transitions.
+  - [x] `tests/test_simulator.py`: Test suite verifying data contract compliance, monotonic moisture loss, clock acceleration, and image generation.
+- **Verification:** 5/5 automated unit tests passing (`pytest tests/test_simulator.py`). Total project tests: 27 passing.
 
 ---
 

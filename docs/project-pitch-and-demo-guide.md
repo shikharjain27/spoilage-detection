@@ -181,4 +181,10 @@ Use this section to directly generate your expo/final project presentation slide
   - Cooldown deduplication (6-hour window) with immediate critical priority escalation override.
   - Test suite `tests/test_notifier.py` passing 100% (4/4 tests). Project total test count: 22 passing.
 
-- **[Upcoming Phase 6]:** Sensor & Image Simulator - Digital Twin Core (`simulator/sensor_sim.py`, `simulator/weight_sim.py`, `simulator/image_replay.py`).
+- **[Phase 6 - Sensor & Image Simulator (Digital Twin Core) - COMPLETED]:**
+  - Parametric ambient climate generator built in `simulator/sensor_sim.py` supporting natural day/night diurnal oscillation, judge perturbation offsets (temperature and humidity sliders), and fast-forward time compression (10x, 60x, 300x).
+  - Multi-batch load cell weight loss simulator built in `simulator/weight_sim.py` generating dynamic transpiration curves for 3 batches (`B1`, `B2`, `B3`) scaled by temperature.
+  - Image replay engine implemented in `simulator/image_replay.py` modeling progressive banana ripening across 7 visual maturity stages with image caching.
+  - Test suite `tests/test_simulator.py` passing 100% (5/5 tests). Project total test count: 27 passing.
+
+- **[Upcoming Phase 7]:** Backend FastAPI Server & MQTT Ingestion Worker (`backend/mqtt_listener.py`, `backend/app.py`, `tests/test_api.py`).
