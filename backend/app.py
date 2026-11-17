@@ -15,6 +15,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
+from PIL import Image
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +28,9 @@ from backend.mqtt_listener import MQTTIngestionWorker
 from simulator.sensor_sim import AmbientSensorSimulator
 from simulator.weight_sim import MultiBatchWeightSimulator
 from simulator.image_replay import ImageReplayEngine
+from vision.classifier import BananaRipenessClassifier
+from vision.cropper import MultiBatchCropper
+from vision.normalizer import LightingNormalizer
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("backend_app")
@@ -36,6 +40,11 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
 DASHBOARD_DIR.mkdir(parents=True, exist_ok=True)
+
+# Vision module instances
+vision_classifier = BananaRipenessClassifier()
+batch_cropper = MultiBatchCropper()
+lighting_normalizer = LightingNormalizer()
 
 
 class ConnectionManager:
@@ -307,6 +316,96 @@ async def ingest_weight(weight_data: schemas.BatchWeight, db: Session = Depends(
 
 # --- Image Upload Endpoints ---
 
+@app.post("/upload/composite")
+async def upload_composite_frame(
+    image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Receive a single wide-angle frame, crop into per-batch ROIs, normalize, and classify."""
+    timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    composite_dest = UPLOAD_DIR / f"composite_{timestamp_str}.jpg"
+
+    with composite_dest.open("wb") as buffer:
+        shutil.copyfileobj(image.file, buffer)
+
+    crops_summary = {}
+    with Image.open(composite_dest) as pil_img:
+        crops = batch_cropper.crop_frame(pil_img)
+
+        # 1. Compute lighting normalization gains if reference card detected
+        gains = (1.0, 1.0, 1.0)
+        if "REF" in crops:
+            gains = lighting_normalizer.compute_gains(crops["REF"])
+
+        # Fetch latest ambient parameters
+        latest_ambient = crud.get_latest_ambient(db)
+        temp_c = latest_ambient.temp_c if latest_ambient else 25.0
+        rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
+        gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+
+        # 2. Process each batch crop
+        for batch_id in ["B1", "B2", "B3"]:
+            if batch_id in crops:
+                norm_crop = lighting_normalizer.normalize(crops[batch_id], gains)
+                crop_path = UPLOAD_DIR / f"{batch_id}_{timestamp_str}.jpg"
+                norm_crop.save(crop_path, "JPEG")
+
+                classification = vision_classifier.classify_image(norm_crop)
+                stage = classification["ripeness_stage"]
+
+                crud.log_vision_assessment(
+                    db=db,
+                    batch_id=batch_id,
+                    ts=datetime.now(timezone.utc),
+                    image_path=str(crop_path),
+                    ripeness_stage=stage,
+                    confidence=classification["confidence"],
+                    brown_spot_ratio=classification["brown_spot_ratio"],
+                )
+
+                loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
+                pred = fusion.predict_batch_shelf_life(
+                    batch_id=batch_id,
+                    ripeness_stage=stage,
+                    temp_c=temp_c,
+                    rh_pct=rh_pct,
+                    gas_res_ohm=gas_res,
+                    daily_weight_loss_pct=loss_rate,
+                )
+
+                crud.save_prediction(
+                    db=db,
+                    batch_id=batch_id,
+                    ts=datetime.now(timezone.utc),
+                    predicted_rsl_days=pred.predicted_rsl_days,
+                    urgency_rank=pred.urgency_rank,
+                    recommendation_code=pred.recommendation_code,
+                    recommendation_text=pred.recommendation_text,
+                    primary_driver=pred.primary_driver,
+                    factor_breakdown=pred.factor_breakdown,
+                )
+
+                crops_summary[batch_id] = {
+                    "stage": stage,
+                    "predicted_rsl_days": pred.predicted_rsl_days,
+                    "stage_label": classification["stage_label"],
+                    "brown_spot_ratio": classification["brown_spot_ratio"],
+                }
+
+    # Re-rank batches
+    batches_summary = list_batches(status="active", db=db)
+    await ws_manager.broadcast("composite_processed", {
+        "crops": crops_summary,
+        "batches": batches_summary,
+    })
+
+    return {
+        "status": "success",
+        "composite_image": str(composite_dest),
+        "crops_processed": crops_summary,
+    }
+
+
 @app.post("/upload/{batch_id}")
 async def upload_batch_image(
     batch_id: str,
@@ -327,11 +426,18 @@ async def upload_batch_image(
     with dest_path.open("wb") as buffer:
         shutil.copyfileobj(image.file, buffer)
 
-    # Ripeness classification estimation (Phase 8 will plug deep vision model here)
-    # Default initial heuristic based on batch prior or fallback
-    latest_vision = crud.get_latest_vision(db, batch_id)
-    new_stage = (latest_vision.ripeness_stage + 0.3) if latest_vision else 3.0
-    new_stage = min(7.0, new_stage)
+    # Run vision classification
+    try:
+        with Image.open(dest_path) as pil_img:
+            classification = vision_classifier.classify_image(pil_img)
+            new_stage = classification["ripeness_stage"]
+            confidence = classification["confidence"]
+            brown_spot_ratio = classification["brown_spot_ratio"]
+    except Exception as e:
+        logger.warning("Error during image classification (%s), falling back to baseline.", e)
+        new_stage = 3.0
+        confidence = 0.70
+        brown_spot_ratio = 0.0
 
     # Record vision assessment
     assessment = crud.log_vision_assessment(
@@ -340,8 +446,8 @@ async def upload_batch_image(
         ts=datetime.now(timezone.utc),
         image_path=str(dest_path),
         ripeness_stage=new_stage,
-        confidence=0.92,
-        brown_spot_ratio=0.05 if new_stage >= 5.5 else 0.0,
+        confidence=confidence,
+        brown_spot_ratio=brown_spot_ratio,
     )
 
     # Recalculate fusion prediction with latest ambient conditions

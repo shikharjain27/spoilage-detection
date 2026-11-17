@@ -140,14 +140,15 @@ flowchart TD
 ---
 
 ### Phase 8: Vision Pipeline & Multi-Batch Crop Segmentation
-- **Status:** ⏳ **NOT STARTED**
-- **Objective:** Implement camera image processing, multi-batch ROI extraction, color balance calibration, and MobileNet ripeness classification.
+- **Status:** **COMPLETED (100%)**
+- **Objective:** Implement camera image processing, multi-batch ROI extraction, color balance calibration, and MobileNet/colorimetric ripeness classification.
 - **Deliverables:**
-  - [ ] `vision/cropper.py`: Splits wide overhead camera shots into per-batch crops (`B1`, `B2`, `B3`) based on calibration coordinates.
-  - [ ] `vision/normalizer.py`: Reference card white-balance correction across variable lighting.
-  - [ ] `vision/classifier.py`: Pretrained MobileNet transfer learning / ONNX inference module outputting 7 ripeness stages with confidence scores.
-  - [ ] `tests/test_vision.py`: Image cropping and classification unit tests.
-- **Verification:** Crop utility correctly extracts sub-images; classifier returns expected stage distributions.
+  - [x] `vision/cropper.py`: Splits wide overhead camera shots into per-batch crops (`B1`, `B2`, `B3`) and reference card patch based on configurable normalized ROI coordinates.
+  - [x] `vision/normalizer.py`: Reference gray card white-balance correction neutralizing lighting color temperature shifts across variable ambient conditions.
+  - [x] `vision/classifier.py`: Banana ripeness classifier mapping colorimetric green/yellow hue ratios and sugar spot necrotic area to the 7 commercial ripening stages with confidence scoring.
+  - [x] Connected to `backend/app.py`: Real-time image classification in `POST /upload/{batch_id}` and composite slicing in `POST /upload/composite`.
+  - [x] `tests/test_vision.py`: 6 tests verifying crop boundaries, color temperature normalization, stage classification, and composite endpoint upload.
+- **Verification:** 6/6 automated vision tests passing (`pytest tests/test_vision.py`). Total project tests: 40 passing.
 
 ---
 

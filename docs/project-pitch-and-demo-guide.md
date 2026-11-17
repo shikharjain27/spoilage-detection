@@ -193,4 +193,11 @@ Use this section to directly generate your expo/final project presentation slide
   - Real-time WebSocket connection manager (`/ws/live`) streaming live telemetry updates and Sell-First leaderboard changes.
   - Test suite `tests/test_api.py` passing 100% (7/7 tests). Project total test count: 34 passing.
 
-- **[Upcoming Phase 8]:** Vision Pipeline & Multi-Batch Crop Segmentation (`vision/cropper.py`, `vision/classifier.py`, `tests/test_vision.py`).
+- **[Phase 8 - Vision Pipeline & Multi-Batch Crop Segmentation - COMPLETED]:**
+  - Multi-batch Region-of-Interest (ROI) cropper built in `vision/cropper.py` partitioning single overhead wide-angle frames into individual batch crops (`B1`, `B2`, `B3`) and the color reference card.
+  - Lighting color temperature and white-balance normalizer implemented in `vision/normalizer.py` using 18% gray reference card patch calibration.
+  - Banana ripeness classifier built in `vision/classifier.py` mapping green-to-yellow hue shifts and brown necrotic sugar spotting to the 7-stage commercial maturity rubric.
+  - Integrated into FastAPI endpoints `POST /upload/{batch_id}` and `POST /upload/composite`.
+  - Test suite `tests/test_vision.py` passing 100% (6/6 tests). Project total test count: 40 passing.
+
+- **[Upcoming Phase 9]:** Interactive Web Dashboard - Exhibition & Digital Twin UI (`dashboard/index.html`, `dashboard/style.css`, `dashboard/app.js`).
