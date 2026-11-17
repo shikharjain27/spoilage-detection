@@ -1,0 +1,165 @@
+# Project Pitch, Demonstration & Presentation Guide
+
+**Project Title:** Post-Harvest Spoilage Prediction & Sell-First Advisor for Banana Batches  
+**Author / Project Lead:** User  
+**Technical Engineer:** Antigravity (AI System)  
+**Status:** In Active Development (Phase 1 Completed)  
+
+---
+
+## 1. Executive Summary & Problem Statement
+
+### 1.1 The Post-Harvest Spoilage Crisis
+- **The Core Problem:** Up to 30–40% of post-harvest fresh produce in developing countries and traditional supply chains spoils before reaching consumers. Bananas are a high-volume, climacteric fruit that undergoes rapid, autocatalytic ethylene production, causing sudden ripening and decay within 3–7 days.
+- **The Vendor Dilemma:** Small retailers, wholesale distributors, and warehouse managers manage multiple batches arriving at different times and maturity stages. Traditional inventory management relies on First-In, First-Out (FIFO), which frequently leads to catastrophic loss when newer batches ripen faster due to localized heat or maturity.
+- **The Solution:** A transition from FIFO to **FEFO (First-Expired, First-Out) / Sell-First**. A low-cost IoT edge and vision platform that continuously tracks ambient conditions, moisture loss (weight), and visual skin degradation to dynamically prioritize which batch to sell first, providing clear, actionable financial and operational recommendations.
+
+---
+
+## 2. Dual-Track Demonstration Architecture
+
+Because biological decay spans multiple days while an expo or project review spans 5–15 minutes, the project is structured with two complementary demo tracks:
+
+```mermaid
+flowchart TD
+    subgraph Track1["Track 1: Live Hardware Demonstration (Instantaneous)"]
+        H1[Live ESP32-CAM Node]
+        H2[Fresh vs Ripe Live Comparison]
+        H3[Interactive Sensor Sniffer Test]
+        H1 --> H2
+        H1 --> H3
+    end
+
+    subgraph Track2["Track 2: Interactive Digital Twin Simulation (Time-Compressed)"]
+        S1[Multi-Day Timeline Scrubbing: 5 Days in 5 Minutes]
+        S2[Judge Interactive Sliders: Temp, Humidity, Decay Multiplier]
+        S3[Explainable AI Reasoning Cards: Why Batch X is #1]
+        S4[Direct Vendor Email Dispatch: Unambiguous Action Alerts]
+        S1 --> S3
+        S2 --> S3
+        S3 --> S4
+    end
+
+    subgraph Backup["Historical Proof & Data Validation"]
+        B1[Pre-Recorded Real Multi-Day Run with Real Photos]
+        B2[Dataset Replay Fallback: Mendeley & IEEE DataPort]
+    end
+```
+
+### 2.1 Track 1: Live Hardware Edge Capabilities (What Judges See Live)
+1. **Instant Spoilage & Ripeness Detection:**
+   - Placing a fresh banana under the camera displays **Stage 2 (Light Green) — Stable (RSL ~6 Days)**.
+   - Placing an overripe or spotted banana immediately triggers **Stage 6/7 — Critical (RSL <1 Day) — "SELL FIRST" alert**.
+2. **Interactive Sensor "Sniffer" Test:**
+   - Judges or evaluators can see the BME680 gas resistance respond live when exposed to volatile organic compounds (or warm breath), showing that the ambient sensing is active and responsive.
+3. **Active Weight Measurement:**
+   - Placing a batch on the load cell updates the digital gauge in real-time.
+
+### 2.2 Track 2: Interactive Simulation & Explainable AI (The Software Showcase)
+1. **Time Compression:** Fast-forwards 5–7 days of ripening into 3–5 minutes with live-updating graphs.
+2. **Audience Interactivity:** Sliders on the web UI allow evaluators to raise temperature (e.g. from 20°C to 34°C) or toggle humidity and watch the decay velocity and Sell-First priorities instantly recalculate.
+3. **Transparent Reasoning (XAI):** Every ranking includes a breakdown of *why* it is prioritized (e.g., "Rank 1: Driven by 32°C storage temperature accelerating respiration by 2.2x + 18% skin brown-spotting").
+4. **Direct, Unambiguous Vendor Alerts:** Automated email dispatch with precise retail instructions (clearance discount, immediate retail placement, cold transfer).
+
+---
+
+## 3. Practical Guide for the Real Pre-Recorded Banana Run
+
+To back up the project with unquestionable proof-of-work, execute this simple 4–5 day logging experiment before the final presentation.
+
+### 3.1 Equipment & Setup Checklist
+1. **Produce:** Buy 3 small bunches of bananas (3–4 bananas each):
+   - Bunch A: Hard green (Stage 1–2).
+   - Bunch B: Turning / Light yellow (Stage 3–4).
+   - Bunch C: Fully ripe (Stage 5–6).
+2. **Physical Enclosure:** A clean cardboard box or desktop shelf with the ESP32-CAM mounted 30–40 cm overhead with a constant LED strip or desk lamp.
+3. **Reference Card:** A small gray/white card in the corner of the frame to keep lighting color balance consistent.
+4. **Power & Logging:**
+   - Connect the ESP32-CAM to 5V power.
+   - Connect the laptop to the same local Wi-Fi or mobile hotspot.
+   - Run the logging script on the laptop (`backend/app.py`).
+
+### 3.2 Automated Recording Execution
+- The ESP32-CAM uploads a wide image every 1 hour and telemetry every 1 minute.
+- Over 4–5 days, you will gather ~100 time-lapse photos and ~6,000 sensor readings.
+- The system automatically packages this into `data/recorded_run/`, ready to be loaded in the dashboard under the "Recorded Field Run" tab.
+- **Fallback Guarantee:** If hardware procurement is delayed, our system includes pre-compiled datasets (Mendeley day-indexed banana ripening series) structured identically to the recorded run.
+
+---
+
+## 4. Vendor Notification Design & Email Templates
+
+Email alerts must eliminate ambiguity for busy warehouse managers and retail stall owners.
+
+### 4.1 Sample Alert: Critical Spoilage Risk
+- **Subject:** `[URGENT ACTION] Sell Batch B2 Within 24 Hours — Spoilage Threshold Approaching`
+- **Header:** 🚨 **CRITICAL: Immediate Action Required**
+- **Batch Details:**
+  - **Batch ID:** B2 (Robusta Cavendish - 1.2 kg)
+  - **Current Stage:** Stage 6.2 (Fully Ripe / Spotting Initiated)
+  - **Predicted Remaining Shelf Life:** **0.9 Days (approx. 22 Hours)**
+  - **Urgency Rank:** **#1 (Top Priority)**
+- **Reasoning Breakdown:**
+  - 🌡️ **Temperature Stress:** Ambient storage at 31.4°C is accelerating decay by **2.2x**.
+  - ⚖️ **Transpiration Loss:** 2.4% daily weight loss indicates accelerated moisture depletion.
+  - 🍌 **Skin Analysis:** 14.8% brown spot area coverage detected.
+- **Recommended Business Action:**
+  - **Immediate:** Move to front checkout display shelf immediately.
+  - **Pricing Strategy:** Apply **25% markdown** if unsold by 2:00 PM.
+  - **Alternative:** Divert to processing (smoothie/puree/chips) within 18 hours.
+
+---
+
+## 5. Slide-by-Slide Presentation (PPT) Blueprint
+
+Use this section to directly generate your expo/final project presentation slides:
+
+- **Slide 1: Title & Overview**
+  - Project: Post-Harvest Spoilage Prediction & Sell-First Advisor.
+  - Tagline: Dynamic FEFO (First-Expired, First-Out) Inventory Management for Perishable Produce.
+- **Slide 2: The Problem & Economic Loss**
+  - High post-harvest loss statistics (30-40% in supply chain).
+  - Flaw of traditional FIFO (First-In, First-Out).
+- **Slide 3: Proposed Solution & Core Value**
+  - Multi-sensor IoT node + Computer Vision edge classification.
+  - Real-time Remaining Shelf Life (RSL) estimation and "Sell-First" prioritization.
+- **Slide 4: System Architecture**
+  - Hardware edge (ESP32-CAM, BME680, HX711).
+  - Edge-server backend (FastAPI, SQLite, MobileNet, Fusion Engine).
+  - Web dashboard (Live vs Digital Twin).
+- **Slide 5: The Science: Multi-Modal Fusion Engine**
+  - How temperature ($Q_{10}$ model), humidity, VOCs, weight loss rate, and vision stages combine mathematically.
+- **Slide 6: Explainable AI & Actionable Vendor Alerts**
+  - Transparent decision factors shown to user.
+  - Real-time automated email alerts driving immediate retail actions.
+- **Slide 7: Live Demonstration & Results**
+  - Live hardware edge responsiveness.
+  - Digital twin simulation with interactive judge controls.
+  - Pre-recorded run validation.
+- **Slide 8: Cost Analysis & Scalability**
+  - Total BOM cost: < ₹5,000.
+  - Scalability to other climacteric fruits (mango, papaya, tomato).
+- **Slide 9: Conclusion & Impact**
+  - Measurable waste reduction and higher retail realization.
+
+---
+
+## 6. Living Progress & Milestones Log (Updated with Engineering Progress)
+
+*This log records major technical milestones as they are completed, providing instant bullet points for your final report and presentation.*
+
+- **[Phase 1 - Environment, Dependencies & Base Scaffolding - COMPLETED]:**
+  - Python 3.14 virtual environment `.venv` created and configured.
+  - Core dependencies installed and verified: `fastapi`, `uvicorn`, `sqlalchemy`, `paho-mqtt`, `pydantic`, `pytest`, `requests`, `httpx`, `python-multipart`.
+  - Repository scaffolded into modular subsystems (`/firmware`, `/simulator`, `/backend`, `/vision`, `/dashboard`, `/docs`, `/tests`).
+  - Git repository initialized on `main` branch with comprehensive `.gitignore` and `pytest.ini`.
+
+- **[Phase 2 - Master Documentation, Data Contracts & Schema Validation - COMPLETED]:**
+  - Refined project requirements and solo-engineer execution model documented in `PROJECT_CONTEXT.md`.
+  - Frozen Data Contract specified in `docs/data-contract.md` for ambient telemetry, per-batch weight, and image upload endpoints.
+  - Full system architecture, SQLite entity relationships, and ESP32-CAM pin conflict resolutions documented in `docs/architecture.md`.
+  - Pitch, dual-track demo strategy, and presentation guide compiled in `docs/project-pitch-and-demo-guide.md`.
+  - Strict Pydantic contract validation models created in `backend/schemas.py`.
+  - Automated test suite `tests/test_data_contract.py` passing 100% (5/5 tests).
+
+- **[Upcoming Phase 3]:** Database Models & SQLite Storage Engine (`backend/models.py`, `backend/database.py`, `backend/crud.py`).

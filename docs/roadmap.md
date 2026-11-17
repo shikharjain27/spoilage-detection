@@ -1,83 +1,186 @@
-# Engineering Roadmap & Milestones (Solo Engineer Track)
+# Phased Engineering Roadmap & Status Tracker
 
 **Project:** Post-Harvest Spoilage Prediction & Sell-First Advisor  
-**Execution:** Antigravity (Sole Engineer)  
-**Supervision:** Project Lead / User  
+**Project Lead / Director:** User  
+**Sole Technical Engineer:** Antigravity (AI System)  
+**Execution Strategy:** Step-by-Step, Phase-by-Phase, Test-Driven  
 
 ---
 
-## Roadmap Overview
+## Roadmap Architecture & Phase Summary
 
-Since development is executed by a single engineer, work proceeds in a coherent, test-driven sequence following the **simulation-first** strategy. All backend, vision, and dashboard systems are constructed and verified against high-fidelity simulated hardware before physical components are integrated.
+To guarantee system stability, prevent context overload, and ensure rigorous verification at every step, the project is divided into **11 sequential, modular phases**. Each phase has explicit completion criteria, automated tests, and documentation deliverables.
 
 ```mermaid
-flowchart LR
-    P1[Phase 1: Architecture & Scaffolding] --> P2[Phase 2: Simulator & Ingestion]
-    P2 --> P3[Phase 3: Backend & Database]
-    P3 --> P4[Phase 4: Vision Pipeline]
-    P4 --> P5[Phase 5: Fusion & Sell-First Engine]
-    P5 --> P6[Phase 6: Interactive Dashboard]
-    P6 --> P7[Phase 7: ESP32-CAM Firmware]
-    P7 --> P8[Phase 8: Hardware Run & Expo Reel]
+flowchart TD
+    subgraph Foundation["Foundational Layer"]
+        P1["Phase 1: Environment & Dependencies [DONE]"]
+        P2["Phase 2: Data Contracts & Architecture Docs [DONE]"]
+        P1 --> P2
+    end
+
+    subgraph Intelligence["Data & Intelligence Engine"]
+        P3["Phase 3: Database Models & SQLite Storage"]
+        P4["Phase 4: Explainable AI Fusion & Shelf-Life Engine"]
+        P5["Phase 5: Vendor Notification & Email Alert System"]
+        P2 --> P3
+        P3 --> P4
+        P4 --> P5
+    end
+
+    subgraph Simulation_Ingestion["Simulation & Ingestion Services"]
+        P6["Phase 6: Fast-Forward Simulator (Digital Twin)"]
+        P7["Phase 7: Backend FastAPI & MQTT Ingestion"]
+        P8["Phase 8: Vision Pipeline & ROI Segmentation"]
+        P5 --> P6
+        P6 --> P7
+        P7 --> P8
+    end
+
+    subgraph Presentation_Hardware["Presentation & Edge Hardware"]
+        P9["Phase 9: Interactive Web Dashboard"]
+        P10["Phase 10: ESP32-CAM Firmware & Edge Setup"]
+        P11["Phase 11: Real Multi-Day Run & Presentation Deck"]
+        P8 --> P9
+        P9 --> P10
+        P10 --> P11
+    end
 ```
 
 ---
 
-## Detailed Milestone Breakdown
+## Phase Breakdown & Current Status
 
-### Phase 1: Architecture & Scaffolding (Current)
-- [x] Analyze master requirements in `PROJECT_CONTEXT.md`.
-- [x] Formulate technical architecture and ESP32-CAM pin allocation strategy.
-- [x] Standardize data contract (`docs/data-contract.md`).
-- [x] Scaffold repository structure (`/firmware`, `/simulator`, `/backend`, `/vision`, `/dashboard`, `/docs`, `/tests`).
-- [x] Configure `.gitignore`, `requirements.txt`, and base documentation.
+### Phase 1: Environment, Dependencies & Base Scaffolding
+- **Status:** **COMPLETED (100%)**
+- **Objective:** Set up clean Python virtual environment, directory tree, dependency manifests, and Git version control.
+- **Deliverables:**
+  - [x] Python 3.14 virtual environment `.venv` created.
+  - [x] Core dependencies installed: `pydantic`, `pytest`, `fastapi`, `uvicorn`, `sqlalchemy`, `paho-mqtt`, `requests`, `httpx`, `python-multipart`.
+  - [x] Directory scaffolding created: `/firmware`, `/simulator`, `/backend`, `/vision`, `/dashboard`, `/docs`, `/tests`.
+  - [x] Base configuration files: `requirements.txt`, `.gitignore`, `pytest.ini`, `README.md`.
+  - [x] Git repository initialized with protected `main` branch.
+- **Verification:** Environment runs `pytest` successfully.
 
-### Phase 2: Sensor & Image Simulator
-- [ ] Build `simulator/sensor_sim.py` for realistic ambient telemetry (temp, RH, gas resistance) over MQTT.
-- [ ] Build `simulator/weight_sim.py` simulating gradual transpiration/weight loss across 3 batches.
-- [ ] Build `simulator/image_replay.py` replaying day-indexed banana decay images (Mendeley/IEEE dataset).
-- [ ] Implement simulation control CLI/API (speed multiplier, environmental perturbation sliders).
-- **Deliverable:** Fully functional MQTT telemetry stream and automated image replay generating data strictly conforming to the contract.
+---
 
-### Phase 3: Backend Services & Storage
-- [ ] Define SQLAlchemy database models (`backend/models.py`) for batches, telemetry, weights, vision, and predictions.
-- [ ] Implement SQLite connection manager (`backend/database.py`).
-- [ ] Implement background MQTT subscriber worker (`backend/mqtt_listener.py`).
-- [ ] Build FastAPI application (`backend/app.py`) with CRUD endpoints for batches, telemetry queries, and `/upload/{batch_id}`.
-- **Deliverable:** Live database automatically populated with time-series data from the simulator.
+### Phase 2: Master Documentation, Data Contracts & Schema Validation
+- **Status:** **COMPLETED (100%)**
+- **Objective:** Establish the single source of truth, frozen data contracts, system architecture, hardware pinout resolutions, and demo pitch guidelines.
+- **Deliverables:**
+  - [x] Master requirements updated in `PROJECT_CONTEXT.md`.
+  - [x] Standalone Data Contract specification in `docs/data-contract.md`.
+  - [x] System Architecture, DB schema design, and ESP32-CAM pinout in `docs/architecture.md`.
+  - [x] Pitch, demonstration guide, and presentation blueprint in `docs/project-pitch-and-demo-guide.md`.
+  - [x] Strict Pydantic contract validation models in `backend/schemas.py`.
+  - [x] Unit test suite in `tests/test_data_contract.py`.
+- **Verification:** 5/5 automated unit tests passing (`pytest tests/test_data_contract.py`).
 
-### Phase 4: Vision Pipeline & Classification
-- [ ] Implement `vision/cropper.py` to segment wide-angle shelf frames into per-batch ROIs.
-- [ ] Implement gray reference card color-normalization utility.
-- [ ] Build MobileNet transfer learning pipeline (`vision/classifier.py`) mapping banana images to 7 ripeness stages.
-- [ ] Integrate real-time inference wrapper into backend upload handlers.
-- **Deliverable:** Vision module classifying uploaded or replayed images with stage output and confidence score.
+---
 
-### Phase 5: Fusion Heuristic & Sell-First Ranking Engine
-- [ ] Implement mathematical RSL engine (`backend/fusion.py`) fusing temperature ($Q_{10}$), humidity, VOC slope, weight loss rate, and vision stage.
-- [ ] Implement Sell-First ranking algorithm sorting batches by urgency.
-- [ ] Generate natural-language retail advisor text (e.g., "Sell immediately", "Discount 20%", "Cold store").
-- **Deliverable:** Automated predictions and urgency rankings updating on every telemetry/image event.
+### Phase 3: Database Models & SQLite Storage Engine
+- **Status:** ⏳ **NOT STARTED (Next Phase)**
+- **Objective:** Implement persistent relational storage for batches, time-series telemetry, weight loss history, vision classifications, predictions, and notifications.
+- **Deliverables:**
+  - [ ] `backend/database.py`: SQLite engine, connection pooling, and session generator.
+  - [ ] `backend/models.py`: SQLAlchemy ORM classes (`Batch`, `AmbientTelemetry`, `WeightReading`, `VisionAssessment`, `Prediction`, `NotificationLog`).
+  - [ ] `backend/crud.py`: Helper functions for inserting readings, fetching latest state, and computing historical slopes.
+  - [ ] `tests/test_database.py`: Tests for schema creation, foreign key constraints, and query retrieval.
+- **Verification:** Automated tests verify database creation and CRUD operations in an isolated test database.
 
-### Phase 6: Dual-Track Web Dashboard
-- [ ] Design responsive web interface (`dashboard/index.html`, `app.js`, `style.css`).
-- [ ] Implement Ambient Monitoring gauges and time-series charts (Chart.js).
-- [ ] Build Sell-First Advisor Leaderboard with urgency badges and remaining shelf-life countdowns.
-- [ ] Implement **Interactive Digital Twin Panel**: sliders to nudge temperature/humidity and time-scrub decay.
-- [ ] Implement **Recorded Field Run Mode**: playback selector for demo presentations.
-- **Deliverable:** Exhibition-ready web dashboard running in browser on `http://localhost:8000`.
+---
 
-### Phase 7: ESP32-CAM Firmware & Hardware Bring-Up
-- [ ] Write modular Arduino C++ sketch (`firmware/src/main.cpp`).
-- [ ] Configure I2C bus on GPIO 13/14 for BME680 sensor readings.
-- [ ] Configure shared-clock HX711 reading on GPIO 12 with data on GPIO 16, 1, 3.
-- [ ] Configure OV2640 camera capture, Wi-Fi reconnection, and HTTP multipart upload.
-- [ ] Test firmware logic in Wokwi simulator before physical flashing.
-- **Deliverable:** Complete, compile-ready firmware with flashing instructions and circuit schematics.
+### Phase 4: Explainable AI (XAI) Shelf-Life Fusion & Recommendation Engine
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Build the mathematical multi-modal fusion heuristic that translates ambient conditions, weight loss, VOC readings, and visual stages into remaining shelf life (days) with human-readable rationale.
+- **Deliverables:**
+  - [ ] `backend/fusion.py`: Biological $Q_{10}$ temperature acceleration model, humidity stress factor, weight loss velocity, gas/VOC ratio, and continuous stage calculation.
+  - [ ] Explainability generator: Structured reasoning output (`primary_driver`, `factor_breakdown`, urgency ranking).
+  - [ ] Actionable advisor directives: Mapping RSL thresholds to specific retail actions (Sell Now, 25% Clearance, Cold Storage).
+  - [ ] `tests/test_fusion.py`: Physics and sanity unit tests (e.g., verifying higher heat or brown spots strictly decrease remaining life).
+- **Verification:** Automated tests confirm deterministic mathematical predictions and valid explanation payloads.
 
-### Phase 8: Field Run, Multi-Day Logging & Validation
-- [ ] Bench test physical hardware with load cell calibration (grams offset).
-- [ ] Execute multi-day logging run on 2–3 real banana bunches.
-- [ ] Compile real-hardware history into expo playback reel.
-- [ ] Prepare expo demonstration cheat-sheet and backup contingency mode.
-- **Deliverable:** Validated physical prototype + fail-safe exhibition demonstration package.
+---
+
+### Phase 5: Vendor Notification & Email Alert System
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Build an unambiguous, high-impact notification service for warehouse and retail managers.
+- **Deliverables:**
+  - [ ] `backend/notifier.py`: Formatter for direct, high-urgency email alerts (Subject, Risk Summary, Loss Prevention, Action Directive).
+  - [ ] Dual-dispatch architecture: Real SMTP transmission + Local Demo Mode (storing alerts in SQLite for instant UI preview cards).
+  - [ ] Trigger rules: Automated dispatch when batches enter Critical ($RSL \le 1.0$ day) or Warning ($RSL \le 2.5$ days) status.
+  - [ ] `tests/test_notifier.py`: Formatting, threshold triggers, and mock email dispatch tests.
+- **Verification:** Formatter generates clean, unambiguous alerts; test cases confirm trigger boundaries.
+
+---
+
+### Phase 6: Sensor & Image Simulator (Digital Twin Core)
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Create realistic parametric IoT and image data generators with fast-forward time compression for interactive expo demos.
+- **Deliverables:**
+  - [ ] `simulator/sensor_sim.py`: Ambient climate generator (temp, RH, gas resistance) with day/night oscillation, noise, and time acceleration (10x, 60x, 300x).
+  - [ ] `simulator/weight_sim.py`: Load cell simulator generating gradual transpiration curves across 3 distinct batches.
+  - [ ] `simulator/image_replay.py`: Sequential replay of day-indexed banana decay images (Mendeley/IEEE datasets).
+  - [ ] Interactive CLI / parameters interface for perturbation testing.
+- **Verification:** Simulator streams valid MQTT payloads matching `docs/data-contract.md` at accelerated speeds.
+
+---
+
+### Phase 7: Backend FastAPI Server & MQTT Ingestion Worker
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Assemble the central server, connecting MQTT ingestion to database storage, REST API queries, and WebSocket live updates.
+- **Deliverables:**
+  - [ ] `backend/mqtt_listener.py`: Background worker subscribing to `spoilage/ambient/telemetry` and `spoilage/+/weight`.
+  - [ ] `backend/app.py`: FastAPI endpoints for batch status, telemetry history, manual batch creation, and `/upload/{batch_id}` image endpoint.
+  - [ ] WebSocket endpoint (`/ws/live`) broadcasting real-time state changes to the dashboard.
+  - [ ] `tests/test_api.py`: Endpoint test suite using FastAPI `TestClient`.
+- **Verification:** Endpoints return valid JSON; incoming MQTT messages persist correctly in SQLite.
+
+---
+
+### Phase 8: Vision Pipeline & Multi-Batch Crop Segmentation
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Implement camera image processing, multi-batch ROI extraction, color balance calibration, and MobileNet ripeness classification.
+- **Deliverables:**
+  - [ ] `vision/cropper.py`: Splits wide overhead camera shots into per-batch crops (`B1`, `B2`, `B3`) based on calibration coordinates.
+  - [ ] `vision/normalizer.py`: Reference card white-balance correction across variable lighting.
+  - [ ] `vision/classifier.py`: Pretrained MobileNet transfer learning / ONNX inference module outputting 7 ripeness stages with confidence scores.
+  - [ ] `tests/test_vision.py`: Image cropping and classification unit tests.
+- **Verification:** Crop utility correctly extracts sub-images; classifier returns expected stage distributions.
+
+---
+
+### Phase 9: Interactive Web Dashboard (Exhibition & Digital Twin UI)
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Build a responsive, visual web interface featuring the Sell-First ranking board, Explainable AI cards, and interactive simulation sliders.
+- **Deliverables:**
+  - [ ] `dashboard/index.html`, `dashboard/style.css`, `dashboard/app.js`.
+  - [ ] Mode Switcher: Recorded Field Run vs. Interactive Digital Twin Simulation.
+  - [ ] Sell-First Leaderboard: Ranked batch cards with color-coded shelf-life countdown and "Why this rank?" reasoning drawer.
+  - [ ] Real-time charts (Chart.js): Temperature, Humidity, Gas Resistance, and Batch Weights.
+  - [ ] Interactive Judge Controls: Temperature/humidity sliders, time-scrub bar, and "Simulate Vendor Alert" preview modal.
+- **Verification:** Browser loads UI cleanly on `http://localhost:8000` with functioning real-time updates and interactive controls.
+
+---
+
+### Phase 10: ESP32-CAM Firmware (Arduino C++) & Hardware Edge Bring-Up
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Provide the embedded edge firmware for the physical node, resolving pin constraints and handling sensor reading, camera snapshots, and Wi-Fi upload.
+- **Deliverables:**
+  - [ ] `firmware/src/main.cpp`: Arduino C++ sketch reading BME680 (I2C GPIO 13/14) and multiple HX711s (shared clock GPIO 12, data on GPIO 16, 1, 3).
+  - [ ] Camera capture & HTTP multipart upload handler.
+  - [ ] Wokwi simulation diagram for firmware testing before flashing.
+  - [ ] Wiring guide and flashing cheat sheet for the user.
+- **Verification:** Firmware compiles cleanly; Wokwi simulation validates data transmission.
+
+---
+
+### Phase 11: Real Multi-Day Banana Run, Expo Polish & Presentation Deck
+- **Status:** ⏳ **NOT STARTED**
+- **Objective:** Execute or simulate the multi-day real banana run, compile playback history, and generate the final presentation deck.
+- **Deliverables:**
+  - [ ] Automated logging run on real bananas (or packaged Mendeley reference dataset).
+  - [ ] Playback reel generation for the dashboard "Recorded Field Run" tab.
+  - [ ] Slide deck outline and project report generated directly from `docs/project-pitch-and-demo-guide.md`.
+  - [ ] Final end-to-end rehearsal and offline expo cheat sheet.
+- **Verification:** Complete system verified end-to-end with zero missing links.
