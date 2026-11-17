@@ -1,0 +1,167 @@
+"""Async/Background MQTT Ingestion Worker for IoT Telemetry and Load Cell Data.
+
+Subscribes to:
+- `spoilage/ambient/telemetry`: Shared ambient temperature, humidity, and gas resistance
+- `spoilage/+/weight`: Per-batch weight readings (e.g. `spoilage/B1/weight`)
+
+Persists incoming payloads into SQLite, recalculates shelf-life predictions,
+checks vendor notification trigger rules, and broadcasts events to WebSocket clients.
+Gracefully handles connection failures when no local Mosquitto broker is active.
+"""
+
+import json
+import logging
+import threading
+from typing import Optional, Callable, List
+from datetime import datetime, timezone
+import paho.mqtt.client as mqtt
+
+from backend.database import SessionLocal
+from backend import crud, schemas, fusion, notifier
+
+logger = logging.getLogger("mqtt_listener")
+
+
+class MQTTIngestionWorker:
+    """Manages MQTT connection, subscription, and message routing."""
+
+    def __init__(
+        self,
+        broker_host: str = "localhost",
+        broker_port: int = 1883,
+        keepalive: int = 60,
+        broadcast_callback: Optional[Callable[[str, dict], None]] = None,
+    ):
+        self.broker_host = broker_host
+        self.broker_port = broker_port
+        self.keepalive = keepalive
+        self.broadcast_callback = broadcast_callback
+        self.client: Optional[mqtt.Client] = None
+        self.is_connected = False
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self):
+        """Start the MQTT client in a background thread."""
+        try:
+            self.client = mqtt.Client(client_id="spoilage_backend_listener")
+            self.client.on_connect = self._on_connect
+            self.client.on_disconnect = self._on_disconnect
+            self.client.on_message = self._on_message
+
+            logger.info("Connecting to MQTT broker at %s:%s...", self.broker_host, self.broker_port)
+            self.client.connect_async(self.broker_host, self.broker_port, self.keepalive)
+            self.client.loop_start()
+        except Exception as e:
+            logger.warning("Could not start MQTT client (%s). Running in standalone HTTP/Sim mode.", e)
+
+    def stop(self):
+        """Stop the background MQTT listener."""
+        if self.client:
+            try:
+                self.client.loop_stop()
+                self.client.disconnect()
+            except Exception:
+                pass
+            self.is_connected = False
+
+    def _on_connect(self, client, userdata, flags, rc):
+        if rc == 0:
+            self.is_connected = True
+            logger.info("Connected to MQTT broker.")
+            client.subscribe("spoilage/ambient/telemetry")
+            client.subscribe("spoilage/+/weight")
+        else:
+            logger.warning("Failed to connect to MQTT broker with code: %s", rc)
+
+    def _on_disconnect(self, client, userdata, rc):
+        self.is_connected = False
+        logger.info("Disconnected from MQTT broker.")
+
+    def _on_message(self, client, userdata, msg):
+        topic = msg.topic
+        try:
+            payload = json.loads(msg.payload.decode("utf-8"))
+            self.process_payload(topic, payload)
+        except Exception as e:
+            logger.error("Error processing MQTT message on topic %s: %s", topic, e)
+
+    def process_payload(self, topic: str, payload: dict):
+        """Process incoming JSON payload and update database & predictions."""
+        db = SessionLocal()
+        try:
+            if topic == "spoilage/ambient/telemetry":
+                # Validate schema
+                telemetry = schemas.AmbientTelemetry(**payload)
+                crud.log_ambient_telemetry(db, telemetry)
+
+                # Re-evaluate all active batches with the fresh ambient data
+                self._evaluate_all_batches(db, telemetry.temp_c, telemetry.rh_pct, telemetry.gas_res_ohm)
+
+                if self.broadcast_callback:
+                    self.broadcast_callback("ambient_telemetry", telemetry.model_dump(mode="json"))
+
+            elif topic.startswith("spoilage/") and topic.endswith("/weight"):
+                # Validate weight schema
+                weight = schemas.BatchWeight(**payload)
+                crud.log_weight_reading(db, weight)
+
+                # Fetch latest ambient to recalculate this batch's prediction
+                latest_ambient = crud.get_latest_ambient(db)
+                temp_c = latest_ambient.temp_c if latest_ambient else 25.0
+                rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
+                gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+
+                self._evaluate_single_batch(db, weight.batch_id, temp_c, rh_pct, gas_res)
+
+                if self.broadcast_callback:
+                    self.broadcast_callback("batch_weight", weight.model_dump(mode="json"))
+        finally:
+            db.close()
+
+    def _evaluate_all_batches(self, db, temp_c: float, rh_pct: float, gas_res: float):
+        """Recalculate predictions for all active batches."""
+        batches = crud.get_all_batches(db, status="active")
+        fusion_results: List[fusion.FusionResult] = []
+
+        for b in batches:
+            latest_vision = crud.get_latest_vision(db, b.id)
+            stage = latest_vision.ripeness_stage if latest_vision else 2.5
+            daily_loss = crud.calculate_weight_loss_rate(db, b.id, hours=48.0)
+
+            res = fusion.predict_batch_shelf_life(
+                batch_id=b.id,
+                ripeness_stage=stage,
+                temp_c=temp_c,
+                rh_pct=rh_pct,
+                gas_res_ohm=gas_res,
+                daily_weight_loss_pct=daily_loss,
+            )
+            fusion_results.append(res)
+
+        # Rank batches by urgency
+        ranked = fusion.rank_batches(fusion_results)
+
+        # Persist predictions
+        now = datetime.now(timezone.utc)
+        for r in ranked:
+            crud.save_prediction(
+                db=db,
+                batch_id=r.batch_id,
+                ts=now,
+                predicted_rsl_days=r.predicted_rsl_days,
+                urgency_rank=r.urgency_rank,
+                recommendation_code=r.recommendation_code,
+                recommendation_text=r.recommendation_text,
+                primary_driver=r.primary_driver,
+                factor_breakdown=r.factor_breakdown,
+            )
+
+        # Trigger notifications for critical/warning batches
+        notifier.evaluate_and_notify_batches(db, ranked, force_mock=True)
+
+        if self.broadcast_callback:
+            self.broadcast_callback("leaderboard_update", [r.model_dump() for r in ranked])
+
+    def _evaluate_single_batch(self, db, batch_id: str, temp_c: float, rh_pct: float, gas_res: float):
+        """Recalculate predictions for a single batch."""
+        self._evaluate_all_batches(db, temp_c, rh_pct, gas_res)

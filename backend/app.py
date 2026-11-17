@@ -1,0 +1,558 @@
+"""FastAPI Main Server Application for Post-Harvest Spoilage Prediction & Sell-First Advisor.
+
+Provides:
+- REST API for batch management, telemetry ingestion, image uploads, and queries
+- Digital twin simulation controls (temperature/humidity perturbation, time acceleration)
+- Real-time WebSocket streaming for the live dashboard
+- Lifecycle management for SQLite initialization and MQTT background listener
+"""
+
+import json
+import logging
+import os
+import shutil
+from pathlib import Path
+from datetime import datetime, timezone
+from typing import List, Optional, Dict, Any
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+
+from backend.database import get_db, init_db, SessionLocal
+from backend import models, crud, schemas, fusion, notifier
+from backend.mqtt_listener import MQTTIngestionWorker
+from simulator.sensor_sim import AmbientSensorSimulator
+from simulator.weight_sim import MultiBatchWeightSimulator
+from simulator.image_replay import ImageReplayEngine
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("backend_app")
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
+DASHBOARD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+class ConnectionManager:
+    """Manages active WebSocket connections for real-time dashboard updates."""
+
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, event_type: str, data: Any):
+        payload = json.dumps({"event": event_type, "data": data})
+        for connection in list(self.active_connections):
+            try:
+                await connection.send_text(payload)
+            except Exception:
+                self.disconnect(connection)
+
+
+ws_manager = ConnectionManager()
+
+# Global simulator instances for digital twin simulation mode
+sensor_sim = AmbientSensorSimulator(time_multiplier=60.0)
+weight_sim = MultiBatchWeightSimulator()
+image_replay = ImageReplayEngine()
+
+
+def on_mqtt_broadcast(event_type: str, data: Any):
+    """Callback from MQTT worker to broadcast data to WebSocket clients."""
+    import asyncio
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            asyncio.run_coroutine_threadsafe(ws_manager.broadcast(event_type, data), loop)
+    except Exception:
+        pass
+
+
+mqtt_worker = MQTTIngestionWorker(
+    broker_host=os.getenv("MQTT_HOST", "localhost"),
+    broker_port=int(os.getenv("MQTT_PORT", "1883")),
+    broadcast_callback=on_mqtt_broadcast,
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application startup and shutdown hooks."""
+    logger.info("Initializing SQLite database...")
+    init_db()
+
+    # Seed default batches B1, B2, B3 if database is empty
+    db = SessionLocal()
+    try:
+        existing = crud.get_all_batches(db)
+        if not existing:
+            crud.create_batch(db, "B1", "Robusta Batch (Normal)", 1050.0, "simulated")
+            crud.create_batch(db, "B2", "Cavendish Batch (High Loss)", 1200.0, "simulated")
+            crud.create_batch(db, "B3", "Grand Naine (Firm Green)", 950.0, "simulated")
+            logger.info("Seeded default batches B1, B2, B3.")
+    finally:
+        db.close()
+
+    # Start MQTT background worker
+    mqtt_worker.start()
+
+    yield
+
+    # Shutdown
+    mqtt_worker.stop()
+    logger.info("Server shutdown complete.")
+
+
+app = FastAPI(
+    title="Post-Harvest Spoilage Prediction & Sell-First Advisor",
+    description="Intelligent multi-batch produce monitoring, remaining shelf-life estimation, and Sell-First prioritization.",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# --- System Status Endpoints ---
+
+@app.get("/api/status")
+def get_system_status(db: Session = Depends(get_db)):
+    """Return system health, MQTT connection status, and active batch counts."""
+    batches = crud.get_all_batches(db)
+    latest_ambient = crud.get_latest_ambient(db)
+    return {
+        "status": "online",
+        "mqtt_connected": mqtt_worker.is_connected,
+        "active_batches_count": len([b for b in batches if b.status == "active"]),
+        "latest_ambient": {
+            "temp_c": latest_ambient.temp_c if latest_ambient else None,
+            "rh_pct": latest_ambient.rh_pct if latest_ambient else None,
+            "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else None,
+            "ts": latest_ambient.ts if latest_ambient else None,
+        },
+        "simulation": {
+            "time_multiplier": sensor_sim.time_multiplier,
+            "temp_offset_c": sensor_sim.temp_offset_c,
+            "rh_offset_pct": sensor_sim.rh_offset_pct,
+            "simulated_time": sensor_sim.simulated_time,
+        },
+    }
+
+
+# --- Batch Management Endpoints ---
+
+@app.get("/api/batches")
+def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
+    """List batches along with their latest weight, vision stage, and Sell-First prediction."""
+    batches = crud.get_all_batches(db, status=status)
+    results = []
+
+    for b in batches:
+        latest_weight = crud.get_latest_weight(db, b.id)
+        latest_vision = crud.get_latest_vision(db, b.id)
+        loss_rate = crud.calculate_weight_loss_rate(db, b.id, hours=48.0)
+
+        # Get latest prediction
+        latest_pred = (
+            db.query(models.Prediction)
+            .filter(models.Prediction.batch_id == b.id)
+            .order_by(models.Prediction.ts.desc())
+            .first()
+        )
+
+        factor_breakdown = {}
+        if latest_pred and latest_pred.factor_breakdown_json:
+            try:
+                factor_breakdown = json.loads(latest_pred.factor_breakdown_json)
+            except Exception:
+                pass
+
+        results.append({
+            "id": b.id,
+            "name": b.name,
+            "initial_weight_g": b.initial_weight_g,
+            "current_weight_g": latest_weight.weight_g if latest_weight else b.initial_weight_g,
+            "weight_loss_pct": latest_weight.weight_loss_pct if latest_weight else 0.0,
+            "daily_loss_rate_pct": loss_rate,
+            "source_type": b.source_type,
+            "status": b.status,
+            "ripeness_stage": latest_vision.ripeness_stage if latest_vision else 2.0,
+            "predicted_rsl_days": latest_pred.predicted_rsl_days if latest_pred else 5.0,
+            "urgency_rank": latest_pred.urgency_rank if latest_pred else 99,
+            "recommendation_code": latest_pred.recommendation_code if latest_pred else "HOLD",
+            "recommendation_text": latest_pred.recommendation_text if latest_pred else "Monitoring initialized.",
+            "primary_driver": latest_pred.primary_driver if latest_pred else "Baseline",
+            "factor_breakdown": factor_breakdown,
+        })
+
+    # Sort results by urgency_rank ascending
+    results.sort(key=lambda x: x["urgency_rank"])
+    return results
+
+
+@app.post("/api/batches")
+def create_or_update_batch(batch_data: schemas.BatchStatus, db: Session = Depends(get_db)):
+    """Register or update a monitored produce batch."""
+    batch = crud.create_batch(
+        db=db,
+        batch_id=batch_data.id,
+        name=batch_data.name,
+        initial_weight_g=batch_data.initial_weight_g,
+        source_type=batch_data.source_type,
+    )
+    return {"message": "Batch saved", "batch": {"id": batch.id, "name": batch.name}}
+
+
+@app.get("/api/batches/{batch_id}/history")
+def get_batch_history(batch_id: str, db: Session = Depends(get_db)):
+    """Return historical weight readings and vision assessments for a specific batch."""
+    batch = crud.get_batch(db, batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+
+    weights = (
+        db.query(models.WeightReading)
+        .filter(models.WeightReading.batch_id == batch_id)
+        .order_by(models.WeightReading.ts)
+        .all()
+    )
+
+    visions = (
+        db.query(models.VisionAssessment)
+        .filter(models.VisionAssessment.batch_id == batch_id)
+        .order_by(models.VisionAssessment.ts)
+        .all()
+    )
+
+    return {
+        "batch_id": batch_id,
+        "weights": [
+            {"ts": w.ts, "weight_g": w.weight_g, "loss_pct": w.weight_loss_pct}
+            for w in weights
+        ],
+        "visions": [
+            {"ts": v.ts, "stage": v.ripeness_stage, "confidence": v.confidence}
+            for v in visions
+        ],
+    }
+
+
+# --- Telemetry Ingestion Endpoints ---
+
+@app.post("/api/telemetry")
+async def ingest_ambient_telemetry(telemetry: schemas.AmbientTelemetry, db: Session = Depends(get_db)):
+    """HTTP endpoint to ingest ambient telemetry (useful as fallback or simulation driver)."""
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", telemetry.model_dump(mode="json"))
+    await ws_manager.broadcast("ambient_telemetry", telemetry.model_dump(mode="json"))
+    return {"status": "success", "message": "Telemetry processed"}
+
+
+@app.get("/api/telemetry/latest")
+def get_latest_telemetry(db: Session = Depends(get_db)):
+    """Get the most recent ambient climate measurement."""
+    reading = crud.get_latest_ambient(db)
+    if not reading:
+        return {"message": "No telemetry recorded yet"}
+    return {
+        "ts": reading.ts,
+        "temp_c": reading.temp_c,
+        "rh_pct": reading.rh_pct,
+        "gas_res_ohm": reading.gas_res_ohm,
+        "co2_ppm": reading.co2_ppm,
+        "source": reading.source,
+    }
+
+
+@app.get("/api/telemetry/history")
+def get_telemetry_history(hours: float = Query(24.0, ge=0.1, le=168.0), db: Session = Depends(get_db)):
+    """Get time-series ambient telemetry for line charts."""
+    history = crud.get_ambient_history(db, hours=hours)
+    return [
+        {
+            "ts": h.ts,
+            "temp_c": h.temp_c,
+            "rh_pct": h.rh_pct,
+            "gas_res_ohm": h.gas_res_ohm,
+            "co2_ppm": h.co2_ppm,
+        }
+        for h in history
+    ]
+
+
+@app.post("/api/weight")
+async def ingest_weight(weight_data: schemas.BatchWeight, db: Session = Depends(get_db)):
+    """HTTP endpoint to ingest per-batch load cell readings."""
+    mqtt_worker.process_payload(f"spoilage/{weight_data.batch_id}/weight", weight_data.model_dump(mode="json"))
+    await ws_manager.broadcast("batch_weight", weight_data.model_dump(mode="json"))
+    return {"status": "success", "message": "Weight recorded"}
+
+
+# --- Image Upload Endpoints ---
+
+@app.post("/upload/{batch_id}")
+async def upload_batch_image(
+    batch_id: str,
+    image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Receive per-batch image, save file, assess ripeness stage, and trigger re-ranking."""
+    batch = crud.get_batch(db, batch_id)
+    if not batch:
+        # Create on the fly if not exists
+        batch = crud.create_batch(db, batch_id, f"Batch {batch_id}", 1000.0, "live")
+
+    # Save uploaded file
+    file_ext = Path(image.filename).suffix if image.filename else ".jpg"
+    timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    dest_path = UPLOAD_DIR / f"{batch_id}_{timestamp_str}{file_ext}"
+
+    with dest_path.open("wb") as buffer:
+        shutil.copyfileobj(image.file, buffer)
+
+    # Ripeness classification estimation (Phase 8 will plug deep vision model here)
+    # Default initial heuristic based on batch prior or fallback
+    latest_vision = crud.get_latest_vision(db, batch_id)
+    new_stage = (latest_vision.ripeness_stage + 0.3) if latest_vision else 3.0
+    new_stage = min(7.0, new_stage)
+
+    # Record vision assessment
+    assessment = crud.log_vision_assessment(
+        db=db,
+        batch_id=batch_id,
+        ts=datetime.now(timezone.utc),
+        image_path=str(dest_path),
+        ripeness_stage=new_stage,
+        confidence=0.92,
+        brown_spot_ratio=0.05 if new_stage >= 5.5 else 0.0,
+    )
+
+    # Recalculate fusion prediction with latest ambient conditions
+    latest_ambient = crud.get_latest_ambient(db)
+    temp_c = latest_ambient.temp_c if latest_ambient else 25.0
+    rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
+    gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+    loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
+
+    pred = fusion.predict_batch_shelf_life(
+        batch_id=batch_id,
+        ripeness_stage=new_stage,
+        temp_c=temp_c,
+        rh_pct=rh_pct,
+        gas_res_ohm=gas_res,
+        daily_weight_loss_pct=loss_rate,
+    )
+
+    # Save prediction
+    crud.save_prediction(
+        db=db,
+        batch_id=batch_id,
+        ts=datetime.now(timezone.utc),
+        predicted_rsl_days=pred.predicted_rsl_days,
+        urgency_rank=pred.urgency_rank,
+        recommendation_code=pred.recommendation_code,
+        recommendation_text=pred.recommendation_text,
+        primary_driver=pred.primary_driver,
+        factor_breakdown=pred.factor_breakdown,
+    )
+
+    # Check notification rules
+    notifier.evaluate_and_notify_batches(db, [pred], force_mock=True)
+
+    await ws_manager.broadcast("image_uploaded", {
+        "batch_id": batch_id,
+        "image_path": str(dest_path),
+        "stage": new_stage,
+        "predicted_rsl_days": pred.predicted_rsl_days,
+    })
+
+    return {
+        "status": "success",
+        "batch_id": batch_id,
+        "ripeness_stage": new_stage,
+        "predicted_rsl_days": pred.predicted_rsl_days,
+        "recommendation": pred.recommendation_text,
+    }
+
+
+# --- Notifications & Vendor Alerts ---
+
+@app.get("/api/notifications")
+def list_notifications(limit: int = 20, db: Session = Depends(get_db)):
+    """Retrieve the recent notification dispatch log."""
+    logs = crud.get_recent_notifications(db, limit=limit)
+    return [
+        {
+            "id": l.id,
+            "batch_id": l.batch_id,
+            "ts": l.ts,
+            "urgency_level": l.urgency_level,
+            "subject": l.subject,
+            "body": l.body,
+            "recipient": l.recipient,
+            "status": l.status,
+        }
+        for l in logs
+    ]
+
+
+@app.post("/api/notifications/test")
+async def trigger_test_notification(batch_id: str = "B2", db: Session = Depends(get_db)):
+    """Trigger a mock vendor alert for live expo demonstration."""
+    batch = crud.get_batch(db, batch_id)
+    batch_name = batch.name if batch else f"Batch {batch_id}"
+
+    log_entry = notifier.dispatch_notification(
+        db=db,
+        batch_id=batch_id,
+        batch_name=batch_name,
+        rsl_days=0.8,
+        urgency_level="CRITICAL",
+        recommendation_code="SELL_NOW",
+        recommendation_text="Sell immediately; apply 30% markdown or divert to processing within 24 hours.",
+        primary_driver="High Storage Heat (33.2°C)",
+        factor_breakdown={
+            "temperature": {"value_c": 33.2, "impact_summary": "130% faster decay"},
+            "ripeness_stage": {"value": 6.1, "status": "Overripe"},
+            "weight_loss": {"rate_pct_day": 2.8},
+        },
+        recipient="vendor@market.local",
+        force_mock=True,
+    )
+
+    await ws_manager.broadcast("notification_dispatched", {
+        "id": log_entry.id,
+        "subject": log_entry.subject,
+        "urgency_level": log_entry.urgency_level,
+    })
+
+    return {
+        "status": "success",
+        "subject": log_entry.subject,
+        "urgency_level": log_entry.urgency_level,
+        "recipient": log_entry.recipient,
+        "body": log_entry.body,
+    }
+
+
+# --- Simulation Controls (Digital Twin) ---
+
+@app.post("/api/simulation/control")
+def update_simulation_controls(
+    temp_offset_c: float = Query(0.0),
+    rh_offset_pct: float = Query(0.0),
+    time_multiplier: float = Query(60.0),
+):
+    """Adjust digital twin sliders (temperature/humidity perturbation and fast-forward speed)."""
+    sensor_sim.set_perturbation(temp_offset=temp_offset_c, rh_offset=rh_offset_pct)
+    sensor_sim.set_time_multiplier(time_multiplier)
+    return {
+        "status": "success",
+        "temp_offset_c": sensor_sim.temp_offset_c,
+        "rh_offset_pct": sensor_sim.rh_offset_pct,
+        "time_multiplier": sensor_sim.time_multiplier,
+    }
+
+
+@app.post("/api/simulation/step")
+async def step_simulation(db: Session = Depends(get_db)):
+    """Step the simulation clock forward and generate/persist new telemetry, weights, and predictions."""
+    # 1. Step ambient climate
+    telemetry = sensor_sim.step(real_dt_seconds=1.0)
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", telemetry.model_dump(mode="json"))
+
+    # 2. Step multi-batch weights
+    weights = weight_sim.step(current_time=sensor_sim.simulated_time, temp_c=telemetry.temp_c)
+    for w in weights:
+        mqtt_worker.process_payload(f"spoilage/{w.batch_id}/weight", w.model_dump(mode="json"))
+
+    # 3. Step images for batches
+    for batch_id in ["B1", "B2", "B3"]:
+        img_path = image_replay.get_image_path(batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c)
+        stage = image_replay.get_stage_for_time(batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c)
+        crud.log_vision_assessment(
+            db=db,
+            batch_id=batch_id,
+            ts=sensor_sim.simulated_time,
+            image_path=str(img_path),
+            ripeness_stage=stage,
+            confidence=0.95,
+            brown_spot_ratio=0.08 if stage >= 5.5 else 0.0,
+        )
+
+    # 4. Re-rank all batches
+    mqtt_worker._evaluate_all_batches(db, telemetry.temp_c, telemetry.rh_pct, telemetry.gas_res_ohm)
+
+    # Fetch updated batch states
+    batches_summary = list_batches(status="active", db=db)
+    await ws_manager.broadcast("simulation_stepped", {
+        "telemetry": telemetry.model_dump(mode="json"),
+        "batches": batches_summary,
+    })
+
+    return {
+        "status": "success",
+        "simulated_time": sensor_sim.simulated_time,
+        "telemetry": telemetry,
+        "batches": batches_summary,
+    }
+
+
+# --- WebSocket Streaming Endpoint ---
+
+@app.websocket("/ws/live")
+async def websocket_live_feed(websocket: WebSocket):
+    """Real-time live WebSocket stream for dashboard clients."""
+    await ws_manager.connect(websocket)
+    try:
+        # Send initial state snapshot upon connection
+        db = SessionLocal()
+        try:
+            latest_ambient = crud.get_latest_ambient(db)
+            batches_summary = list_batches(status="active", db=db)
+            await websocket.send_text(json.dumps({
+                "event": "initial_state",
+                "data": {
+                    "latest_ambient": {
+                        "temp_c": latest_ambient.temp_c if latest_ambient else 25.0,
+                        "rh_pct": latest_ambient.rh_pct if latest_ambient else 70.0,
+                        "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else 42000.0,
+                        "ts": latest_ambient.ts.isoformat() if latest_ambient else None,
+                    },
+                    "batches": batches_summary,
+                }
+            }))
+        finally:
+            db.close()
+
+        while True:
+            # Keep connection open; receive any client commands (e.g. ping/slider changes)
+            data = await websocket.receive_text()
+            try:
+                msg = json.loads(data)
+                if msg.get("action") == "set_sliders":
+                    sensor_sim.set_perturbation(
+                        temp_offset=msg.get("temp_offset_c", 0.0),
+                        rh_offset=msg.get("rh_offset_pct", 0.0),
+                    )
+            except Exception:
+                pass
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)

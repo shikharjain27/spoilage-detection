@@ -128,14 +128,14 @@ flowchart TD
 ---
 
 ### Phase 7: Backend FastAPI Server & MQTT Ingestion Worker
-- **Status:** ⏳ **NOT STARTED**
+- **Status:** **COMPLETED (100%)**
 - **Objective:** Assemble the central server, connecting MQTT ingestion to database storage, REST API queries, and WebSocket live updates.
 - **Deliverables:**
-  - [ ] `backend/mqtt_listener.py`: Background worker subscribing to `spoilage/ambient/telemetry` and `spoilage/+/weight`.
-  - [ ] `backend/app.py`: FastAPI endpoints for batch status, telemetry history, manual batch creation, and `/upload/{batch_id}` image endpoint.
-  - [ ] WebSocket endpoint (`/ws/live`) broadcasting real-time state changes to the dashboard.
-  - [ ] `tests/test_api.py`: Endpoint test suite using FastAPI `TestClient`.
-- **Verification:** Endpoints return valid JSON; incoming MQTT messages persist correctly in SQLite.
+  - [x] `backend/mqtt_listener.py`: Background worker subscribing to `spoilage/ambient/telemetry` and `spoilage/+/weight` with graceful offline fallback.
+  - [x] `backend/app.py`: FastAPI endpoints for batch status, telemetry history, manual batch creation, image upload (`/upload/{batch_id}`), and digital twin simulation controls (`/api/simulation/control`, `/api/simulation/step`).
+  - [x] WebSocket endpoint (`/ws/live`) broadcasting real-time telemetry and leaderboard changes.
+  - [x] `tests/test_api.py`: 7 integration tests verifying status, batch CRUD, telemetry ingestion, weight tracking, image upload, and notifications.
+- **Verification:** 7/7 automated integration tests passing (`pytest tests/test_api.py`). Total project tests: 34 passing.
 
 ---
 

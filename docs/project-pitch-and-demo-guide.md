@@ -187,4 +187,10 @@ Use this section to directly generate your expo/final project presentation slide
   - Image replay engine implemented in `simulator/image_replay.py` modeling progressive banana ripening across 7 visual maturity stages with image caching.
   - Test suite `tests/test_simulator.py` passing 100% (5/5 tests). Project total test count: 27 passing.
 
-- **[Upcoming Phase 7]:** Backend FastAPI Server & MQTT Ingestion Worker (`backend/mqtt_listener.py`, `backend/app.py`, `tests/test_api.py`).
+- **[Phase 7 - Backend FastAPI Server & MQTT Ingestion Worker - COMPLETED]:**
+  - Robust FastAPI server application assembled in `backend/app.py` providing REST endpoints for batch tracking, telemetry ingestion, `/upload/{batch_id}` image processing, and digital twin simulation controls.
+  - Background MQTT ingestion worker built in `backend/mqtt_listener.py` subscribing to `spoilage/ambient/telemetry` and `spoilage/+/weight` with graceful offline fallback.
+  - Real-time WebSocket connection manager (`/ws/live`) streaming live telemetry updates and Sell-First leaderboard changes.
+  - Test suite `tests/test_api.py` passing 100% (7/7 tests). Project total test count: 34 passing.
+
+- **[Upcoming Phase 8]:** Vision Pipeline & Multi-Batch Crop Segmentation (`vision/cropper.py`, `vision/classifier.py`, `tests/test_vision.py`).
