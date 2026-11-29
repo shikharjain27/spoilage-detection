@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SELL-FIRST — Dashboard</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Inter+Tight:wght@300;400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="dashboard-body" data-stage="0">
+
+  <!-- Top Bar -->
+  <header class="dash-header" id="dash-header">
+    <div class="dash-header-row">
+      <a href="/" class="wordmark dash-wordmark">SELL-FIRST</a>
+
+      <div class="dash-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="hi">हि</button>
+          <button type="button" class="lang-btn" data-lang="kn">ಕ</button>
+        </div>
+
+        <button type="button" class="bell-btn" id="btn-bell" aria-label="Alerts">
+          <span aria-hidden="true">🔔</span>
+          <span id="unread-count">0</span>
+        </button>
+
+        <a href="#/sim" class="pillBtn" id="btn-demo-mode" data-i18n="demo_button">Demo Mode</a>
+      </div>
+    </div>
+
+    <div class="meta-strip">
+      <span class="source-badge" id="source-badge">Recorded run</span>
+      <span id="last-updated-text">Updated 10m ago</span>
+    </div>
+  </header>
+
+  <!-- Persistent Red-Outlined Simulation Banner -->
+  <div id="sim-banner" class="sim-warning-banner hidden" data-i18n="sim_banner">
+    Simulation: not live data
+  </div>
+
+  <!-- Dashboard Shell -->
+  <div class="dash-shell">
+    <nav class="nav-rail" aria-label="Dashboard navigation">
+      <button type="button" class="nav-item active" data-route="/">
+        <span aria-hidden="true">🏠</span>
+        <span data-i18n="nav_home">Home</span>
+      </button>
+      <button type="button" class="nav-item" data-route="/batches">
+        <span aria-hidden="true">📦</span>
+        <span data-i18n="nav_batches">Batches</span>
+      </button>
+      <button type="button" class="nav-item" data-route="/alerts">
+        <span aria-hidden="true">🔔</span>
+        <span data-i18n="nav_alerts">Alerts</span>
+      </button>
+      <!-- Visible only in demo mode (#/sim) -->
+      <button type="button" class="nav-item hidden" id="nav-sim-item" data-route="/sim">
+        <span aria-hidden="true">🧪</span>
+        <span data-i18n="nav_sim_lab">Simulation Lab</span>
+      </button>
+    </nav>
+
+    <main id="main-content" aria-live="polite"></main>
+  </div>
+
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/mockData.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

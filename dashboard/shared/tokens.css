@@ -1,0 +1,217 @@
+/* Shared Design System — SELL-FIRST
+   Exact tokens, fonts, stage themes, and chunky pill components from design-spec.md */
+
+:root {
+  --ink: #1E2A3A;
+  --cream: #F7FAFF;
+  --card: #FFFFFF;
+  --card-border: rgba(30, 42, 58, 0.12);
+  --muted: #556274;
+  --gut: clamp(16px, 2.1vw, 40px);
+
+  /* Rainbow palette */
+  --c1: #FD855C;
+  --c2: #5B93BA;
+  --c3: #E0607A;
+  --c4: #F4B6CF;
+  --c5: #82C4EC;
+  --c6: #F6D867;
+
+  /* Default stage (0: Fresh) */
+  --hero: #DCEBC0;
+  --deep: #3F7D32;
+  --pill: #2F6B2A;
+  --sh: #17361A;
+
+  /* Status tokens */
+  --sell-today: #D32F2F;
+  --sell-soon: #F9A825;
+  --fine: #2E7D32;
+  --amber-bg: #FFF8E1;
+  --amber-text: #8D6E00;
+
+  --radius: 20px;
+  --font-ui: "Inter Tight", "Noto Sans Devanagari", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-brand: "Baloo 2", "Inter Tight", sans-serif;
+}
+
+/* Ripeness-stage tokens */
+body[data-stage="0"] {
+  --hero: #DCEBC0;
+  --deep: #3F7D32;
+  --pill: #2F6B2A;
+  --sh: #17361A;
+}
+
+body[data-stage="1"] {
+  --hero: #FBE3A0;
+  --deep: #A96B00;
+  --pill: #1E2A3A;
+  --sh: #0E1622;
+}
+
+body[data-stage="2"] {
+  --hero: #FBD3B8;
+  --deep: #D4572B;
+  --pill: #D4572B;
+  --sh: #1E2A3A;
+}
+
+body[data-stage="3"] {
+  --hero: #D9B49A;
+  --deep: #8A5A44;
+  --pill: #6B4330;
+  --sh: #1E2A3A;
+}
+
+/* Dark mode on dashboard pages via prefers-color-scheme */
+@media (prefers-color-scheme: dark) {
+  body.dashboard-body {
+    --ink: #F2F5FA;
+    --cream: #131820;
+    --card: #1C232E;
+    --card-border: rgba(242, 245, 250, 0.14);
+    --muted: #A6B2C3;
+    --amber-bg: #2E260C;
+    --amber-text: #FFD54F;
+  }
+  body.dashboard-body[data-stage="0"] { --hero: #22351E; }
+  body.dashboard-body[data-stage="1"] { --hero: #382E17; }
+  body.dashboard-body[data-stage="2"] { --hero: #3A2218; }
+  body.dashboard-body[data-stage="3"] { --hero: #2E2019; }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background-color: var(--cream);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: 2px;
+}
+
+/* Wordmark */
+.wordmark {
+  font-family: var(--font-brand);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+/* Rainbow character classes */
+.c1 { color: var(--c1) !important; }
+.c2 { color: var(--c2) !important; }
+.c3 { color: var(--c3) !important; }
+.c4 { color: var(--c4) !important; }
+.c5 { color: var(--c5) !important; }
+.c6 { color: var(--c6) !important; }
+
+/* Secondary white pill button */
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  height: clamp(44px, 3.3vw, 63px);
+  padding: 0 1.25em;
+  border-radius: 2em;
+  background: #FFFFFF;
+  color: #1E2A3A;
+  border: 1px solid rgba(30, 42, 58, 0.14);
+  font-size: clamp(15px, 1.1vw, 20px);
+  font-weight: 400;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.3s cubic-bezier(0.65, 0, 0.09, 1.38);
+}
+
+.pillBtn:hover {
+  transform: translateY(-2px);
+}
+
+.pillBtn:active {
+  transform: scale(0.97);
+}
+
+.pillBtn--ink {
+  background: #1E2A3A;
+  color: #FFFFFF;
+  border-color: #1E2A3A;
+}
+
+/* Chunky Primary Pill with Offset Shadow (.btnOmbre) */
+.btnOmbre {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.btnOmbre__face {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 1.3em;
+  border-radius: 2em;
+  background: var(--pill);
+  color: #FFFFFF;
+  border: 1px solid #0E1622;
+  font-weight: 500;
+  line-height: 2.4;
+  transition: transform 0.1s ease, background-color 0.3s ease;
+}
+
+.btnOmbre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2em;
+  background: var(--sh);
+  transform: translateY(0.15em);
+  z-index: -1;
+  transition: background-color 0.3s ease;
+}
+
+.btnOmbre:hover .btnOmbre__face {
+  transform: translateY(0.15em);
+}
+
+.btnOmbre:active .btnOmbre__face {
+  transform: translateY(0.15em) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pillBtn, .btnOmbre__face, .btnOmbre::after {
+    transition: none !important;
+  }
+}

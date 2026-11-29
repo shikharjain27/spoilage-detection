@@ -3,72 +3,197 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sell-First Advisor</title>
-  <link rel="stylesheet" href="/static/css/app.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>SELL-FIRST — Store Smarter, Sell First</title>
+
+  <!-- Fonts: Inter Tight (300, 400, 500) + Baloo 2 (800) + Devanagari/Kannada fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Inter+Tight:wght@300;400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/landing/landing.css">
+
+  <!-- Three.js 0.160.0 ES Module Import Map -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
-<body>
-  <!-- Global Top Bar -->
-  <header class="topbar">
-    <div class="topbar-row">
-      <a href="#home" class="brand-title" data-i18n="app_name">Sell-First Advisor</a>
+<body class="landing-body locked" data-stage="0">
 
-      <div class="topbar-actions">
-        <!-- Language Toggle: EN | हि | क -->
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button type="button" class="lang-btn" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="hi">हि</button>
-          <button type="button" class="lang-btn" data-lang="kn">ಕ</button>
-        </div>
-
-        <!-- Notification Bell -->
-        <button type="button" class="icon-btn" id="btn-bell" aria-label="Alerts">
-          <span aria-hidden="true">🔔</span>
-          <span id="unread-count">0</span>
-        </button>
-
-        <!-- Single Button Leading to Independent Demo Section -->
-        <a href="/demo" class="demo-entry-btn" id="btn-demo-mode" data-i18n="demo_button">Demo Mode</a>
-      </div>
+  <!-- 6.1 Intro Overlay -->
+  <div id="intro" aria-hidden="true">
+    <div class="innerEtoiles" id="intro-sparkles"></div>
+    <div class="rainbow rainbowDebut" id="intro-headline">
+      <span class="line">KNOW</span>
+      <span class="line">WHAT TO</span>
+      <span class="line">SELL FIRST</span>
     </div>
-
-    <!-- Data-Source Badge & Last Updated Strip -->
-    <div class="meta-strip">
-      <span class="source-badge" id="source-badge">Recorded run</span>
-      <span id="last-updated-text">Updated 10 min ago</span>
+    <div class="sideTags">
+      <span>STORE</span>
+      <span>SMARTER</span>
     </div>
+  </div>
+
+  <!-- 6.2 Flood Wipe Layer -->
+  <div id="wipe" aria-hidden="true"></div>
+
+  <!-- 6.3 Fixed Header -->
+  <header class="header">
+    <a href="/" class="gauche wordmark" id="brand-wordmark">SELL-FIRST</a>
+    <nav class="droite" aria-label="Primary actions">
+      <a href="#story" class="pillBtn">How it works</a>
+      <a href="/app.html#/sim" class="pillBtn" id="btn-demo-mode">Demo</a>
+      <a href="/app.html" class="pillBtn pillBtn--ink" id="btn-open-dashboard">Open dashboard</a>
+    </nav>
   </header>
 
-  <!-- Persistent Simulation Warning (only visible if source is simulation) -->
-  <div id="sim-banner" class="sim-warning-banner hidden" data-i18n="sim_banner">
-    Simulation: not live data
+  <!-- 6.4 Hero & Story Wrapper -->
+  <div class="homeFond">
+    <section class="part1">
+      <!-- 640vw Stage Wheel (8 steps) -->
+      <div class="wheel" id="hero-wheel"></div>
+
+      <!-- 3D Banana Hand + Ping Rings -->
+      <div class="mainCanvas" id="main-canvas-wrap">
+        <canvas id="banana-canvas"></canvas>
+      </div>
+      <svg class="bulles" id="ping-rings-svg" aria-hidden="true"></svg>
+
+      <!-- Slider Navigation -->
+      <div class="sliderNav">
+        <div class="arrows">
+          <button type="button" class="btnRond heroNext" aria-label="Next stage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#1E2A3A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12h15M13 6l6 6-6 6"/>
+            </svg>
+          </button>
+          <button type="button" class="btnRond heroPrev" aria-label="Previous stage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#1E2A3A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 12H5M11 6l-6 6 6 6"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="pillWrap">
+          <a href="#story" class="btnOmbre" id="stage-pill">
+            <span class="btnOmbre__face">
+              <span class="pillFaceInner">
+                <span class="pillMeasure" id="pill-measure">Fresh</span>
+                <span class="pillLabel" id="pill-label">Fresh</span>
+              </span>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6.5 Pinned Scroll Story -->
+    <section class="sectionCercle" id="story">
+      <svg class="arc" viewBox="0 0 1440 87" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 87 C 360 -29 1080 -29 1440 87 Z" fill="var(--cream)"/>
+      </svg>
+
+      <div class="ring" id="story-ring">
+        <!-- Step 0: Headline (0 deg) -->
+        <div class="cercle" style="transform: rotate(0deg);">
+          <div class="etape etapeText">
+            <h2>Which batch?<br>Sell it first. How do we know?</h2>
+            <p>(no guessing, just photos, weight and air)</p>
+          </div>
+        </div>
+
+        <!-- Step 1: Card 1 (25 deg) -->
+        <div class="cercle" style="transform: rotate(25deg);">
+          <div class="etape etapeBenefice">
+            <article class="data">
+              <div class="haut">Sees every batch</div>
+              <div class="bas">
+                <p>A camera checks how ripe each batch is, every few hours.</p>
+                <svg viewBox="0 0 200 200" aria-hidden="true">
+                  <path d="M76 64 l8 -14 h32 l8 14" fill="currentColor"/>
+                  <rect x="36" y="64" width="128" height="88" rx="16" fill="currentColor"/>
+                  <circle cx="100" cy="108" r="26" fill="#FFFFFF"/>
+                  <circle class="icon-blink" cx="100" cy="108" r="12" fill="currentColor"/>
+                </svg>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Step 2: Card 2 (50 deg) -->
+        <div class="cercle" style="transform: rotate(50deg);">
+          <div class="etape etapeBenefice">
+            <article class="data">
+              <div class="haut">Weighs the loss</div>
+              <div class="bas">
+                <p>Bananas lose weight as they ripen. We track it quietly.</p>
+                <svg viewBox="0 0 200 200" aria-hidden="true">
+                  <path d="M44 120 a56 56 0 0 1 112 0" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+                  <rect x="60" y="128" width="80" height="22" rx="8" fill="currentColor"/>
+                  <path class="icon-wig" d="M100 120 L124 84" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Step 3: Card 3 (75 deg) -->
+        <div class="cercle" style="transform: rotate(75deg);">
+          <div class="etape etapeBenefice">
+            <article class="data">
+              <div class="haut">Reads the room</div>
+              <div class="bas">
+                <p>Temperature, humidity and air quality in one glance.</p>
+                <svg viewBox="0 0 200 200" aria-hidden="true">
+                  <rect x="86" y="30" width="28" height="100" rx="14" fill="none" stroke="currentColor" stroke-width="6"/>
+                  <circle cx="100" cy="146" r="24" fill="currentColor"/>
+                  <rect x="94" y="70" width="12" height="64" rx="6" fill="currentColor"/>
+                  <path class="icon-bob-1" d="M150 70 c-10 14 -10 26 0 26 s10 -12 0 -26z" fill="currentColor"/>
+                  <path class="icon-bob-2" d="M162 104 c-7 10 -7 18 0 18 s7 -8 0 -18z" fill="currentColor"/>
+                </svg>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Step 4: Card 4 (100 deg) -->
+        <div class="cercle" style="transform: rotate(100deg);">
+          <div class="etape etapeBenefice">
+            <article class="data">
+              <div class="haut">Ranks by days left</div>
+              <div class="bas">
+                <p>One answer: sell this batch first.</p>
+                <svg viewBox="0 0 200 200" aria-hidden="true">
+                  <rect class="icon-rise-1" x="52" y="96" width="28" height="64" rx="8" fill="currentColor" opacity="0.55"/>
+                  <rect class="icon-rise-2" x="92" y="60" width="28" height="100" rx="8" fill="currentColor" opacity="0.55"/>
+                  <rect class="icon-rise-3" x="132" y="20" width="28" height="140" rx="8" fill="currentColor"/>
+                  <path d="M138 90 l10 10 20 -24" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Step 5: Finale (130 deg) -->
+        <div class="cercle" style="transform: rotate(130deg);">
+          <div class="etape etapeSpe">
+            <div class="sellItFirst" id="finale-rainbow">SELL IT<br>FIRST.</div>
+            <svg class="allBulles" id="all-bulles" viewBox="0 0 1400 600" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <!-- App Shell: Left Rail (Desktop) / Bottom Nav (Mobile) + Main Content -->
-  <div class="app-shell">
-    <nav class="nav-rail" aria-label="Main navigation">
-      <button type="button" class="nav-item active" data-route="home">
-        <span aria-hidden="true">🏠</span>
-        <span data-i18n="nav_home">Home</span>
-      </button>
-      <button type="button" class="nav-item" data-route="batches">
-        <span aria-hidden="true">📦</span>
-        <span data-i18n="nav_batches">Batches</span>
-      </button>
-      <button type="button" class="nav-item" data-route="alerts">
-        <span aria-hidden="true">🔔</span>
-        <span data-i18n="nav_alerts">Alerts</span>
-      </button>
-    </nav>
-
-    <main id="main-content" aria-live="polite">
-      <!-- Views rendered dynamically by dashboard/js/product.js -->
-    </main>
-  </div>
-
-  <script src="/static/js/i18n.js"></script>
-  <script src="/static/js/mockData.js"></script>
-  <script src="/static/js/api.js"></script>
-  <script src="/static/js/product.js"></script>
+  <!-- Libraries in exact order: GSAP, ScrollTrigger, Lenis -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+  <script type="module" src="/landing/landing.js"></script>
 </body>
 </html>

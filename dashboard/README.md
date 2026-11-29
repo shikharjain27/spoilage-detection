@@ -1,29 +1,31 @@
-# Sell-First Advisor — Frontend Architecture
+# SELL-FIRST — Frontend Architecture (`design-spec.md`)
 
-The frontend is cleanly separated into two independent apps:
+A lightweight, build-free frontend using plain HTML, CSS, ES modules, GSAP 3.12.5, Lenis 1.1.13, and Three.js 0.160.0.
 
-1. **Vendor Product (`/` -> `index.html`)**: Focused purely on the vendor workflow (Home, Batch Detail, Batches Manage, Alerts) with English / Hindi / Kannada (`i18n.js`) support and a single **Demo Mode** button in the top bar.
-2. **Demo & Simulation Lab (`/demo` -> `demo.html`)**: Independent dual-track exhibition section (Simulation Lab + Recorded Run switcher) with time controls, virtual batches, and environment sliders.
+## Routes
+
+- **`/` (`index.html`)** — Cinematic landing page with rainbow intro, 3D procedural banana hand, stage wheel, and pinned scroll story.
+- **`/app.html#/`** — Vendor Dashboard Home (calm motion, answer-first Sell-First hero, ranked batch list, storage room strip).
+- **`/app.html#/batch/:id`** — Batch detail (stage-tinted background, photo history, 3 simple 7-day charts, "How we know").
+- **`/app.html#/batches`** — Batch management (Active / Sold tabs, add/edit/delete).
+- **`/app.html#/alerts`** — Alerts (chronological, filter chips, sound toggle).
+- **`/app.html#/sim`** (also `/demo`) — Independent Simulation Lab (time controls, environment sliders, 3D banana hand preview, virtual batches).
 
 ## Running Locally
 
-Start the FastAPI server from the repository root:
 ```bash
 .venv/bin/uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
 ```
-- Vendor Product: `http://localhost:8000/`
-- Independent Demo Section: `http://localhost:8000/demo`
+
+- Landing Page: `http://localhost:8000/`
+- Vendor Dashboard: `http://localhost:8000/app.html`
+- Simulation Lab (Demo): `http://localhost:8000/app.html#/sim`
 
 ## Switching Between Mock Data & Real Backend
 
-By default, `dashboard/js/api.js` uses the seeded `MOCK_STORE` (`dashboard/js/mockData.js`) for instant responsiveness.
-To point the UI at the live FastAPI backend endpoints (`/api/ranking`, `/api/batches/{id}`, `/api/ambient`, `/api/alerts`, `/api/meta`, `/api/sim/control`, `/api/sim/batches`), run in the browser console:
+By default, `dashboard/js/api.js` uses `MOCK_STORE` (`dashboard/js/mockData.js`).
+To point at the live FastAPI backend, run in the browser console:
 ```js
 localStorage.setItem("sellfirst_use_live_api", "true");
-location.reload();
-```
-To switch back to mocks:
-```js
-localStorage.removeItem("sellfirst_use_live_api");
 location.reload();
 ```

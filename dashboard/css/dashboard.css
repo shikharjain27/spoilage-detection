@@ -1,0 +1,511 @@
+/* Calm Vendor Dashboard Styles — SELL-FIRST (/app.html)
+   Carries over design-spec.md visual language with calm springs and no scroll-jacking. */
+
+body.dashboard-body {
+  background-color: var(--cream);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-bottom: 88px;
+  transition: background-color 0.3s 0.3s ease;
+}
+
+/* Top Bar */
+.dash-header {
+  background: var(--card);
+  border-bottom: 1px solid var(--card-border);
+  padding: 12px var(--gut);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.dash-header-row {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-wordmark {
+  font-size: clamp(24px, 2.2vw, 34px);
+  line-height: 1;
+}
+
+.dash-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--card-border);
+  border-radius: 2em;
+  overflow: hidden;
+  background: var(--cream);
+}
+
+.lang-btn {
+  min-height: 44px;
+  min-width: 40px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lang-btn.active {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.bell-btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 2em;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.meta-strip {
+  max-width: 1280px;
+  margin: 8px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 2em;
+  background: var(--hero);
+  color: var(--ink);
+  border: 1px solid var(--card-border);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.3s ease;
+}
+
+.stale-warning {
+  background: var(--amber-bg);
+  color: var(--amber-text);
+  padding: 3px 10px;
+  border-radius: 2em;
+  font-weight: 500;
+}
+
+.sim-warning-banner {
+  max-width: 1280px;
+  margin: 12px auto 0;
+  padding: 10px 16px;
+  border: 2px solid var(--sell-today);
+  border-radius: 16px;
+  color: var(--sell-today);
+  background: var(--card);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* Shell & Navigation */
+.dash-shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px var(--gut);
+}
+
+.nav-rail {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--card);
+  border-top: 1px solid var(--card-border);
+  display: flex;
+  justify-content: space-around;
+  padding: 6px 8px;
+  z-index: 60;
+}
+
+.nav-item {
+  min-height: 48px;
+  min-width: 64px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.nav-item.active {
+  color: var(--ink);
+  background: var(--hero);
+}
+
+@media (min-width: 960px) {
+  body.dashboard-body {
+    padding-bottom: 32px;
+  }
+
+  .dash-shell {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .nav-rail {
+    position: sticky;
+    top: 112px;
+    flex-direction: column;
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 12px;
+    gap: 6px;
+  }
+
+  .nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+}
+
+/* Home Two-Column Desktop Split */
+.home-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width: 1024px) {
+  .home-split {
+    grid-template-columns: 1.1fr 0.9fr;
+    align-items: start;
+  }
+}
+
+/* Cards */
+.dash-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.hero-tinted-card {
+  background: var(--hero);
+  transition: background-color 0.3s 0.3s ease;
+}
+
+.eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--deep);
+  margin-bottom: 8px;
+}
+
+.big-number {
+  font-size: clamp(28px, 2.5vw, 36px);
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  align-items: center;
+}
+
+/* Batch Rows */
+.batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.batch-row {
+  min-height: 68px;
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.65, 0, 0.09, 1.38);
+}
+
+.batch-row:hover {
+  transform: translateY(-2px);
+}
+
+.batch-row.selected {
+  border: 2px solid var(--deep);
+}
+
+.rank-num {
+  font-size: 20px;
+  font-weight: 500;
+  min-width: 24px;
+  color: var(--muted);
+}
+
+.thumb-lg {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 1px solid var(--card-border);
+  flex-shrink: 0;
+  background: #FFFFFF;
+}
+
+.thumb-sm {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid var(--card-border);
+  flex-shrink: 0;
+  background: #FFFFFF;
+}
+
+.batch-row-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.batch-row-name {
+  font-weight: 500;
+  font-size: 16px;
+}
+
+.batch-row-days {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Status Chip: Color + Icon + Word */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 2em;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid currentColor;
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.status-sell_today { color: var(--sell-today); }
+.status-sell_soon { color: var(--sell-soon); }
+.status-fine { color: var(--fine); }
+
+/* Storage Room Strip */
+.room-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.room-item {
+  background: var(--cream);
+  border-radius: 16px;
+  padding: 12px;
+  text-align: center;
+}
+
+.room-val {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.room-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Detail & Photo History */
+.photo-hero {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: var(--cream);
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+  margin-bottom: 12px;
+}
+
+.photo-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.photo-thumb-btn {
+  min-width: 72px;
+  min-height: 72px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--cream);
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+}
+
+.photo-thumb-btn.active {
+  border: 2px solid var(--deep);
+}
+
+/* Forms & Chips */
+.form-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.form-field label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.form-field input, .form-field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.chip {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 2em;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip.active {
+  background: var(--ink);
+  color: var(--cream);
+  border-color: var(--ink);
+}
+
+.chart-box {
+  height: 180px;
+  margin-top: 8px;
+}
+
+.chart-caption {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.alert-item {
+  min-height: 56px;
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+/* Simulation Lab 3D Side Panel (Desktop Only) */
+.sim-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+.sim-3d-card {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .sim-grid {
+    grid-template-columns: 1.2fr 0.8fr;
+    align-items: start;
+  }
+  .sim-3d-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--hero);
+    transition: background-color 0.3s ease;
+  }
+}
+
+.hidden {
+  display: none !important;
+}

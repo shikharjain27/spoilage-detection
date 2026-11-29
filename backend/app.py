@@ -20,7 +20,7 @@ from PIL import Image
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from backend.database import get_db, init_db, SessionLocal
@@ -140,26 +140,35 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static files and frontend
+# Mount static files and frontend directories
 app.mount("/static", StaticFiles(directory=str(DASHBOARD_DIR)), name="static")
+app.mount("/shared", StaticFiles(directory=str(DASHBOARD_DIR / "shared")), name="shared")
+app.mount("/assets", StaticFiles(directory=str(DASHBOARD_DIR / "assets")), name="assets")
+app.mount("/landing", StaticFiles(directory=str(DASHBOARD_DIR / "landing")), name="landing")
 
 
 @app.get("/", include_in_schema=False)
-def serve_dashboard():
-    """Serve the vendor-facing Sell-First Advisor product app."""
+def serve_landing():
+    """Serve the cinematic SELL-FIRST landing page."""
     index_file = DASHBOARD_DIR / "index.html"
     if not index_file.exists():
-        raise HTTPException(status_code=404, detail="Dashboard index.html not found")
+        raise HTTPException(status_code=404, detail="Landing index.html not found")
     return FileResponse(index_file)
+
+
+@app.get("/app.html", include_in_schema=False)
+def serve_dashboard_app():
+    """Serve the calm vendor-facing SELL-FIRST dashboard."""
+    app_file = DASHBOARD_DIR / "app.html"
+    if not app_file.exists():
+        raise HTTPException(status_code=404, detail="Dashboard app.html not found")
+    return FileResponse(app_file)
 
 
 @app.get("/demo", include_in_schema=False)
 def serve_demo():
-    """Serve the independent Dual-Track Demo & Simulation Lab."""
-    demo_file = DASHBOARD_DIR / "demo.html"
-    if not demo_file.exists():
-        raise HTTPException(status_code=404, detail="Demo page demo.html not found")
-    return FileResponse(demo_file)
+    """Redirect /demo to the independent Simulation Lab inside /app.html#/sim."""
+    return RedirectResponse(url="/app.html#/sim")
 
 
 # --- System Status Endpoints ---

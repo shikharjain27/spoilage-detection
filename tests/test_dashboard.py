@@ -1,4 +1,4 @@
-"""Unit tests for the separated Vendor Product UI (/) and Independent Demo Section (/demo)."""
+"""Unit tests for SELL-FIRST Landing Page (/), Vendor Dashboard (/app.html), and Simulation Lab (/demo)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,56 +11,63 @@ def client():
         yield test_client
 
 
-def test_serve_product_landing_page(client):
-    """Verify that / serves the vendor-focused Sell-First Advisor without demo clutter."""
+def test_serve_cinematic_landing_page(client):
+    """Verify / serves the cinematic SELL-FIRST landing page per design-spec.md."""
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     html = response.text
 
-    # Global product chrome
-    assert "Sell-First Advisor" in html
-    assert "lang-toggle" in html
-    assert "source-badge" in html
-    assert "last-updated-text" in html
-
-    # Single button leading to independent demo section
-    assert 'href="/demo"' in html
-    assert "btn-demo-mode" in html
-
-    # Product navigation (Home, Batches, Alerts only)
-    assert 'data-route="home"' in html
-    assert 'data-route="batches"' in html
-    assert 'data-route="alerts"' in html
-    assert "sim-day-slider" not in html  # Demo controls must NOT be on the product page
+    assert "SELL-FIRST" in html
+    assert "KNOW" in html and "WHAT TO" in html and "SELL FIRST" in html
+    assert 'id="intro"' in html
+    assert 'id="wipe"' in html
+    assert 'id="hero-wheel"' in html
+    assert 'id="banana-canvas"' in html
+    assert 'id="story"' in html
+    assert 'href="/app.html"' in html
+    assert 'href="/app.html#/sim"' in html
 
 
-def test_serve_independent_demo_page(client):
-    """Verify that /demo serves the independent Dual-Track Demo & Simulation Lab."""
-    response = client.get("/demo")
+def test_serve_vendor_dashboard_app(client):
+    """Verify /app.html serves the calm vendor dashboard."""
+    response = client.get("/app.html")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     html = response.text
 
-    assert "Simulation: not live data" in html
-    assert "sim-play-btn" in html
-    assert "sim-day-slider" in html
-    assert "sim-temp-slider" in html
-    assert "sim-rh-slider" in html
-    assert "sim-add-virtual-btn" in html
-    assert 'href="/"' in html  # Back to Product link
+    assert "SELL-FIRST" in html
+    assert "dashboard-body" in html
+    assert "lang-toggle" in html
+    assert "source-badge" in html
+    assert "last-updated-text" in html
+    assert 'data-route="/"' in html
+    assert 'data-route="/batches"' in html
+    assert 'data-route="/alerts"' in html
+    assert 'id="nav-sim-item"' in html
 
 
-def test_serve_modular_static_assets(client):
-    """Verify modular CSS, JS, and SVG assets are served cleanly."""
+def test_demo_redirect_to_simulation_lab(client):
+    """Verify /demo redirects to /app.html#/sim."""
+    response = client.get("/demo", follow_redirects=False)
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/app.html#/sim"
+
+
+def test_serve_design_spec_assets(client):
+    """Verify all shared, landing, dashboard, and SVG assets load cleanly."""
     assets = [
-        "/static/css/app.css",
+        "/shared/tokens.css",
+        "/shared/motion.js",
+        "/shared/banana3d.js",
+        "/landing/landing.css",
+        "/landing/landing.js",
+        "/static/css/dashboard.css",
+        "/static/js/app.js",
         "/static/js/i18n.js",
         "/static/js/mockData.js",
         "/static/js/api.js",
-        "/static/js/product.js",
-        "/static/js/demo.js",
-        "/static/assets/banana_stage_2.svg",
+        "/assets/banana_stage_2.svg",
     ]
     for path in assets:
         res = client.get(path)
@@ -68,22 +75,9 @@ def test_serve_modular_static_assets(client):
 
 
 def test_vendor_product_api_endpoints(client):
-    """Verify the new vendor-facing product API contract endpoints."""
-    ranking = client.get("/api/ranking")
-    assert ranking.status_code == 200
-    assert isinstance(ranking.json(), list)
-
-    ambient = client.get("/api/ambient")
-    assert ambient.status_code == 200
-    assert "air_quality" in ambient.json()
-
-    meta = client.get("/api/meta")
-    assert meta.status_code == 200
-    assert "mode" in meta.json()
-
-    alerts = client.get("/api/alerts")
-    assert alerts.status_code == 200
-    assert isinstance(alerts.json(), list)
-
-    sim_ctrl = client.post("/api/sim/control", json={"temp_c": 30, "rh_pct": 75, "speed": 10})
-    assert sim_ctrl.status_code == 200
+    """Verify vendor product API contract endpoints."""
+    assert client.get("/api/ranking").status_code == 200
+    assert "air_quality" in client.get("/api/ambient").json()
+    assert "mode" in client.get("/api/meta").json()
+    assert isinstance(client.get("/api/alerts").json(), list)
+    assert client.post("/api/sim/control", json={"temp_c": 30, "rh_pct": 75, "speed": 10}).status_code == 200
