@@ -64,21 +64,13 @@ body[data-stage="3"] {
   --sh: #1E2A3A;
 }
 
-/* Dark mode on dashboard pages via prefers-color-scheme */
-@media (prefers-color-scheme: dark) {
-  body.dashboard-body {
-    --ink: #F2F5FA;
-    --cream: #131820;
-    --card: #1C232E;
-    --card-border: rgba(242, 245, 250, 0.14);
-    --muted: #A6B2C3;
-    --amber-bg: #2E260C;
-    --amber-text: #FFD54F;
-  }
-  body.dashboard-body[data-stage="0"] { --hero: #22351E; }
-  body.dashboard-body[data-stage="1"] { --hero: #382E17; }
-  body.dashboard-body[data-stage="2"] { --hero: #3A2218; }
-  body.dashboard-body[data-stage="3"] { --hero: #2E2019; }
+/* Consistent light cream + stage-tinted theme across Landing and all Dashboard pages */
+body.dashboard-body {
+  --ink: #1E2A3A;
+  --cream: #F7FAFF;
+  --card: #FFFFFF;
+  --card-border: rgba(30, 42, 58, 0.12);
+  --muted: #556274;
 }
 
 * {

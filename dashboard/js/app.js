@@ -108,8 +108,7 @@ function applyStageTint() {
     idx = stageToIndex(state.ranking[0].stage, state.ranking[0].stage_num);
   }
   document.body.dataset.stage = String(idx);
-  // On Batch detail page, page background = --hero of this batch's current stage
-  document.body.style.backgroundColor = state.route === "/batch" ? "var(--hero)" : "var(--cream)";
+  document.body.style.backgroundColor = "var(--hero)";
 }
 
 function updateGlobalChrome() {

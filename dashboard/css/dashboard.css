@@ -2,7 +2,7 @@
    Carries over design-spec.md visual language with calm springs and no scroll-jacking. */
 
 body.dashboard-body {
-  background-color: var(--cream);
+  background-color: var(--hero);
   color: var(--ink);
   font-size: 16px;
   line-height: 1.5;
@@ -12,7 +12,7 @@ body.dashboard-body {
 
 /* Top Bar */
 .dash-header {
-  background: var(--card);
+  background: var(--cream);
   border-bottom: 1px solid var(--card-border);
   padding: 12px var(--gut);
   position: sticky;
@@ -223,8 +223,9 @@ body.dashboard-body {
 }
 
 .hero-tinted-card {
-  background: var(--hero);
-  transition: background-color 0.3s 0.3s ease;
+  background: var(--cream);
+  border: 2px solid var(--deep);
+  transition: background-color 0.3s 0.3s ease, border-color 0.3s ease;
 }
 
 .eyebrow {
