@@ -65,8 +65,8 @@ def test_wokwi_simulation_diagram():
 
 def test_wiring_and_flashing_guide():
     """Verify wiring guide existence and key instructions."""
-    guide_file = FIRMWARE_DIR / "WIRING_AND_FLASHING_GUIDE.md"
-    assert guide_file.exists(), "firmware/WIRING_AND_FLASHING_GUIDE.md must exist"
+    guide_file = FIRMWARE_DIR.parent / "docs" / "hardware" / "wiring-and-flashing.md"
+    assert guide_file.exists(), "docs/hardware/wiring-and-flashing.md must exist"
 
     content = guide_file.read_text(encoding="utf-8")
     assert "GPIO 13" in content

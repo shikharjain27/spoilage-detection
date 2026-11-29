@@ -17,9 +17,15 @@ A smart agriculture IoT & vision edge prototype that monitors stored banana batc
 
 ```
 ├── docs/
-│   ├── architecture.md       # Detailed technical architecture, DB schema, pinouts, fusion formula
-│   ├── data-contract.md      # Frozen MQTT and HTTP telemetry contracts
-│   └── roadmap.md            # Solo-engineer phase-by-phase implementation plan
+│   ├── architecture/
+│   │   ├── architecture.md   # Detailed technical architecture, DB schema, pinouts, fusion formula
+│   │   └── data-contract.md  # Frozen MQTT and HTTP telemetry contracts
+│   ├── hardware/
+│   │   └── wiring-and-flashing.md # ESP32-CAM pinout, FTDI flashing & load cell calibration
+│   └── project/
+│       ├── roadmap.md        # Solo-engineer phase-by-phase implementation plan
+│       ├── walkthrough.md    # Technical verification & phase-by-phase summary
+│       └── pitch-and-demo-guide.md # Presentation PPT outline & 5-min expo demo script
 ├── firmware/                 # ESP32-CAM C++ Arduino source code & Wokwi simulation
 ├── simulator/                # Parametric sensor MQTT publisher & dataset image replay
 ├── backend/                  # FastAPI server, SQLite models, MQTT listener & fusion engine
@@ -41,6 +47,9 @@ A smart agriculture IoT & vision edge prototype that monitors stored banana batc
    ```
 
 2. **Consult Documentation:**
-   - [System Architecture](docs/architecture.md)
-   - [Data Contract](docs/data-contract.md)
-   - [Engineering Roadmap](docs/roadmap.md)
+   - [System Architecture](docs/architecture/architecture.md)
+   - [Data Contract](docs/architecture/data-contract.md)
+   - [Hardware Wiring & Flashing](docs/hardware/wiring-and-flashing.md)
+   - [Engineering Roadmap](docs/project/roadmap.md)
+   - [Project Walkthrough](docs/project/walkthrough.md)
+   - [Pitch & Demo Guide](docs/project/pitch-and-demo-guide.md)

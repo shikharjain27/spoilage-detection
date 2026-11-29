@@ -82,6 +82,6 @@ Open your browser to:
 
 ## 5. Presentation & Exhibition Resources
 
-* **Slide-by-Slide PPT Blueprint:** [docs/project-pitch-and-demo-guide.md §5](file:///home/shikz/study/miniproject/docs/project-pitch-and-demo-guide.md#5-slide-by-slide-presentation-ppt-blueprint) provides complete slide titles, bullet points, speaking notes, and statistics.
-* **5-Minute Booth Demo Script:** [docs/project-pitch-and-demo-guide.md §7](file:///home/shikz/study/miniproject/docs/project-pitch-and-demo-guide.md#7-5-minute-expo-booth-demonstration-script-cheat-sheet-for-judges) provides an exact timed script to pitch evaluators.
-* **Hardware Wiring & Flashing Manual:** [firmware/WIRING_AND_FLASHING_GUIDE.md](file:///home/shikz/study/miniproject/firmware/WIRING_AND_FLASHING_GUIDE.md) covers all physical connections and calibration steps.
+* **Slide-by-Slide PPT Blueprint:** [docs/project/pitch-and-demo-guide.md §5](file:///home/shikz/study/miniproject/docs/project/pitch-and-demo-guide.md#5-slide-by-slide-presentation-ppt-blueprint) provides complete slide titles, bullet points, speaking notes, and statistics.
+* **5-Minute Booth Demo Script:** [docs/project/pitch-and-demo-guide.md §7](file:///home/shikz/study/miniproject/docs/project/pitch-and-demo-guide.md#7-5-minute-expo-booth-demonstration-script-cheat-sheet-for-judges) provides an exact timed script to pitch evaluators.
+* **Hardware Wiring & Flashing Manual:** [docs/hardware/wiring-and-flashing.md](file:///home/shikz/study/miniproject/docs/hardware/wiring-and-flashing.md) covers all physical connections and calibration steps.
