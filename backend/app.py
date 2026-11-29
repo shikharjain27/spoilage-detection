@@ -146,11 +146,20 @@ app.mount("/static", StaticFiles(directory=str(DASHBOARD_DIR)), name="static")
 
 @app.get("/", include_in_schema=False)
 def serve_dashboard():
-    """Serve the interactive single-page dashboard."""
+    """Serve the vendor-facing Sell-First Advisor product app."""
     index_file = DASHBOARD_DIR / "index.html"
     if not index_file.exists():
         raise HTTPException(status_code=404, detail="Dashboard index.html not found")
     return FileResponse(index_file)
+
+
+@app.get("/demo", include_in_schema=False)
+def serve_demo():
+    """Serve the independent Dual-Track Demo & Simulation Lab."""
+    demo_file = DASHBOARD_DIR / "demo.html"
+    if not demo_file.exists():
+        raise HTTPException(status_code=404, detail="Demo page demo.html not found")
+    return FileResponse(demo_file)
 
 
 # --- System Status Endpoints ---
@@ -652,6 +661,222 @@ def load_recorded_run(db: Session = Depends(get_db)):
         "status": "success",
         "message": f"Loaded {records_count} historical checkpoints into database",
     }
+
+
+# --- Vendor Product API Endpoints (Sell-First Advisor Frontend Contract) ---
+
+def _stage_to_plain_word(stage: float) -> str:
+    if stage < 2.2:
+        return "Green"
+    if stage < 3.8:
+        return "Yellow"
+    if stage < 5.2:
+        return "Ripe"
+    if stage < 6.2:
+        return "Overripe"
+    return "Spoiling"
+
+
+def _rsl_to_status(days_left: float) -> str:
+    if days_left <= 2.0:
+        return "sell_today"
+    if days_left <= 4.0:
+        return "sell_soon"
+    return "fine"
+
+
+def _gas_to_air_quality(gas_res_ohm: Optional[float]) -> str:
+    if gas_res_ohm is None:
+        return "Normal"
+    if gas_res_ohm < 22000:
+        return "High"
+    if gas_res_ohm < 34000:
+        return "Rising"
+    return "Normal"
+
+
+@app.get("/api/ranking")
+def get_ranking(status: str = "active", db: Session = Depends(get_db)):
+    """Vendor-facing ordered batch ranking list."""
+    raw_batches = list_batches(status=status, db=db)
+    ranked = []
+    for b in raw_batches:
+        weights = (
+            db.query(models.WeightReading)
+            .filter(models.WeightReading.batch_id == b["id"])
+            .order_by(models.WeightReading.ts)
+            .limit(10)
+            .all()
+        )
+        weight_trend = [w.weight_g for w in weights] if weights else [b["initial_weight_g"], b["current_weight_g"]]
+        days_left = round(float(b["predicted_rsl_days"]), 1)
+        ranked.append({
+            "batch_id": b["id"],
+            "name": b["name"],
+            "days_left": days_left,
+            "status": _rsl_to_status(days_left),
+            "stage": _stage_to_plain_word(b["ripeness_stage"]),
+            "photo_url": f"/static/assets/banana_stage_{min(7, max(1, round(b['ripeness_stage'])))}.svg",
+            "weight_trend": weight_trend,
+            "current_weight_g": b["current_weight_g"],
+            "initial_weight_g": b["initial_weight_g"],
+            "batch_status": b["status"],
+        })
+    ranked.sort(key=lambda x: x["days_left"])
+    return ranked
+
+
+@app.get("/api/batches/{batch_id}")
+def get_batch_detail(batch_id: str, db: Session = Depends(get_db)):
+    """Detailed vendor view for a single batch including photo history and 7-day charts."""
+    batch = crud.get_batch(db, batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+
+    weights = (
+        db.query(models.WeightReading)
+        .filter(models.WeightReading.batch_id == batch_id)
+        .order_by(models.WeightReading.ts)
+        .all()
+    )
+    visions = (
+        db.query(models.VisionAssessment)
+        .filter(models.VisionAssessment.batch_id == batch_id)
+        .order_by(models.VisionAssessment.ts)
+        .all()
+    )
+    preds = (
+        db.query(models.Prediction)
+        .filter(models.Prediction.batch_id == batch_id)
+        .order_by(models.Prediction.ts)
+        .all()
+    )
+    ambient = crud.get_ambient_history(db, hours=168.0)
+
+    latest_pred = preds[-1] if preds else None
+    latest_vision = visions[-1] if visions else None
+    days_left = round(latest_pred.predicted_rsl_days, 1) if latest_pred else 5.0
+    stage_num = latest_vision.ripeness_stage if latest_vision else 2.0
+
+    return {
+        "batch_id": batch.id,
+        "name": batch.name,
+        "initial_weight_g": batch.initial_weight_g,
+        "current_weight_g": weights[-1].weight_g if weights else batch.initial_weight_g,
+        "status": _rsl_to_status(days_left),
+        "batch_status": batch.status,
+        "days_left": days_left,
+        "stage": _stage_to_plain_word(stage_num),
+        "advice": latest_pred.recommendation_text if latest_pred else "Keep in cool storage.",
+        "signals": ["Recent batch photo", "Weight change on tray", "Storage room temperature & air"],
+        "photo_history": [
+            {
+                "ts": v.ts.isoformat(),
+                "stage": _stage_to_plain_word(v.ripeness_stage),
+                "photo_url": v.image_path,
+            }
+            for v in visions[-7:]
+        ],
+        "charts": {
+            "weight_lost": [{"ts": w.ts.isoformat(), "value": w.weight_loss_pct} for w in weights[-14:]],
+            "days_left": [{"ts": p.ts.isoformat(), "value": p.predicted_rsl_days} for p in preds[-14:]],
+            "ambient": [{"ts": a.ts.isoformat(), "temp_c": a.temp_c, "rh_pct": a.rh_pct} for a in ambient[-14:]],
+        },
+    }
+
+
+@app.post("/api/batches/{batch_id}/sold")
+def mark_batch_sold(batch_id: str, db: Session = Depends(get_db)):
+    """Mark a batch as sold."""
+    batch = crud.get_batch(db, batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    batch.status = "sold"
+    db.commit()
+    return {"status": "success", "batch_id": batch_id, "sold_on": datetime.now(timezone.utc).isoformat()}
+
+
+@app.delete("/api/batches/{batch_id}")
+def delete_batch(batch_id: str, db: Session = Depends(get_db)):
+    """Delete a batch."""
+    batch = crud.get_batch(db, batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    db.delete(batch)
+    db.commit()
+    return {"status": "success", "batch_id": batch_id}
+
+
+@app.get("/api/ambient")
+def get_ambient_simple(db: Session = Depends(get_db)):
+    """Shared storage room conditions in plain language."""
+    latest = crud.get_latest_ambient(db)
+    if not latest:
+        return {
+            "temp_c": 27.0,
+            "rh_pct": 68.0,
+            "air_quality": "Normal",
+            "ts": datetime.now(timezone.utc).isoformat(),
+        }
+    return {
+        "temp_c": round(latest.temp_c, 1),
+        "rh_pct": round(latest.rh_pct, 1),
+        "air_quality": _gas_to_air_quality(latest.gas_res_ohm),
+        "ts": latest.ts.isoformat(),
+    }
+
+
+@app.get("/api/alerts")
+def get_vendor_alerts(limit: int = 30, db: Session = Depends(get_db)):
+    """Plain-language alert list for vendors."""
+    logs = crud.get_recent_notifications(db, limit=limit)
+    return [
+        {
+            "id": l.id,
+            "batch_id": l.batch_id,
+            "type": "sell_today" if l.urgency_level == "CRITICAL" else "info",
+            "message": l.subject,
+            "ts": l.ts.isoformat(),
+        }
+        for l in logs
+    ]
+
+
+@app.get("/api/meta")
+def get_app_meta(db: Session = Depends(get_db)):
+    """Return active data mode and last updated timestamp."""
+    latest = crud.get_latest_ambient(db)
+    mode = "simulation"
+    if latest and latest.source in ("recorded", "live", "simulated"):
+        mode = "simulation" if latest.source == "simulated" else latest.source
+    return {
+        "mode": mode,
+        "last_updated": latest.ts.isoformat() if latest else datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.post("/api/sim/control")
+def sim_control_body(payload: Dict[str, Any]):
+    """Accept Simulation Lab JSON controls: {play, speed, day, temp_c, rh_pct}."""
+    if "temp_c" in payload:
+        sensor_sim.set_perturbation(temp_offset=float(payload["temp_c"]) - sensor_sim.base_temp_c,
+                                    rh_offset=sensor_sim.rh_offset_pct)
+    if "rh_pct" in payload:
+        sensor_sim.set_perturbation(temp_offset=sensor_sim.temp_offset_c,
+                                    rh_offset=float(payload["rh_pct"]) - sensor_sim.base_rh_pct)
+    if "speed" in payload:
+        sensor_sim.set_time_multiplier(float(payload["speed"]))
+    return {"status": "success", "applied": payload}
+
+
+@app.post("/api/sim/batches")
+def sim_add_virtual_batch(payload: Dict[str, Any], db: Session = Depends(get_db)):
+    """Add a virtual batch in Simulation Lab: {reference_id, start_offset}."""
+    ref_id = payload.get("reference_id", "Ref-Cavendish")
+    start_offset = float(payload.get("start_offset", 0))
+    new_id = f"V{len(crud.get_all_batches(db)) + 1}"
+    crud.create_batch(db, new_id, f"{ref_id} (+{int(start_offset)}d)", 1000.0, "simulated")
+    return {"status": "success", "batch_id": new_id}
 
 
 # --- WebSocket Streaming Endpoint ---
