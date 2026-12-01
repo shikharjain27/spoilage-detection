@@ -83,3 +83,25 @@ For simulation and demo replay tracks, payloads may include optional metadata fi
 
 - `source`: Must be one of `"live"`, `"recorded"`, or `"simulated"`.
 - `co2_ppm`: Optional simulated field for judge demonstrations. **Must not be required or assumed by live hardware firmware.**
+
+---
+
+## 5. Server-Enforced Provenance, Validation Bounds & Additive API Fields
+
+The core MQTT/HTTP payload keys above remain frozen. The backend enforces the following server-side hardening and additive response metadata:
+
+- **Input Bounds:**
+  - `temp_c`: `[-10.0, 60.0]` °C
+  - `rh_pct`: `[0.0, 100.0]` %
+  - `gas_res_ohm`: `> 0.0` Ω
+  - `weight_g`: HX711 tare noise in `[-20.0, 0.0)` g is clamped to `0.0` g and logged; `< -20.0` g is rejected (`422` on HTTP, counted in `rejected_readings` on MQTT).
+- **Route-Enforced Provenance:**
+  - `POST /api/telemetry` & `POST /api/telemetry/physical`: server-enforces `source = "live"` (optional `X-Device-Token` header checked when `ENABLE_DEVICE_TOKEN_AUTH=True`, default `False`).
+  - `POST /api/telemetry/simulated`: server-enforces `source = "simulated"`.
+  - Batches tagged `recorded` cannot be overwritten or relabelled by device/live routes (`409 Conflict` / MQTT rejection).
+- **Additive Response Keys:**
+  - `/api/meta`: `rejected_readings` (count of rejected invalid MQTT frames).
+  - `/api/batches`, `/api/ranking`, `/api/batches/{batch_id}`: `predicted_rsl_days` / `days_left` may be `null` when no usable data exists; additive keys `assessment_completeness`, `telemetry_is_stale`, `vision_is_stale`, `is_stale`, `model_version`, `inference_source`.
+  - `/upload/{batch_id}`, `/upload/composite`, `/api/simulation/step`: additive keys `model_version`, `inference_source`, `confidence_label`, `is_mock_inference`, `top_class_prob`, `stage_uncertainty`, `ripeness_stage_raw`, `frame_in_training_set`.
+  - `/api/ambient` & `/api/gas-baseline` (`POST /api/gas-baseline/reset`): `baseline_ohm`, `baseline_source`, `gas_deviation_pct`, `air_quality` (`"Normal" | "Rising" | "High"`).
+  - `GET /api/telemetry/export/csv`: chunked RFC 4180 CSV export supporting `?from=&to=&source=` filters.

@@ -36,6 +36,7 @@ function stageToIndex(stageWord, stageNum) {
 }
 
 function stageDisplayWord(stageWord) {
+  if (stageWord === "Waiting for data") return window.t("waiting_for_data");
   const map = {
     Green: "stage_green",
     Yellow: "stage_yellow",
@@ -47,6 +48,13 @@ function stageDisplayWord(stageWord) {
 }
 
 function statusMeta(status) {
+  if (status === "waiting") {
+    return {
+      icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+      label: window.t("status_waiting"),
+      advice: window.t("advice_waiting"),
+    };
+  }
   if (status === "sell_today") {
     return {
       icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 9v4m0 4h.01M10.3 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>`,
@@ -171,6 +179,24 @@ async function refreshData(animate = false) {
   renderView(animate);
 }
 
+function renderDataNotesHTML(item) {
+  if (!item) return "";
+  const notes = [];
+  if (item.assessment_completeness && item.assessment_completeness !== "COMPLETE") {
+    notes.push(`<span class="data-note">${window.t("incomplete_data_warning")}</span>`);
+  }
+  if (item.is_stale) {
+    notes.push(`<span class="data-note">${window.t("data_old_warning")}</span>`);
+  }
+  return notes.join("");
+}
+
+function formatDaysShort(days) {
+  return days === null || days === undefined
+    ? window.t("waiting_for_data")
+    : window.t("days_left_short", { days });
+}
+
 function renderRankedListHTML(list) {
   return list
     .map((b, idx) => {
@@ -181,8 +207,8 @@ function renderRankedListHTML(list) {
           <span class="rank-num">${idx + 1}</span>
           <img src="${b.photo_url}" alt="${b.name}" class="thumb-sm">
           <div class="batch-row-info">
-            <div class="batch-row-name">${b.name}</div>
-            <div class="batch-row-days">${window.t("days_left_short", { days: b.days_left })}</div>
+            <div class="batch-row-name">${b.name}${renderDataNotesHTML(b)}</div>
+            <div class="batch-row-days">${formatDaysShort(b.days_left)}</div>
           </div>
           <span aria-hidden="true">${renderSparkline(b.weight_trend)}</span>
           <span class="status-chip status-${b.status}">${sm.icon} ${sm.label}</span>
@@ -194,15 +220,20 @@ function renderRankedListHTML(list) {
 
 function renderHeroCardHTML(top) {
   const topMeta = statusMeta(top.status);
+  const heroText =
+    top.days_left === null || top.days_left === undefined
+      ? `${top.name} – ${window.t("waiting_for_data")}`
+      : window.t("hero_summary", { name: top.name, days: top.days_left });
   return `
     <section class="dash-card hero-tinted-card" aria-label="Sell First Recommendation">
       <div class="eyebrow">${window.t("sell_first_eyebrow")}</div>
       <div style="display:flex;align-items:center;gap:16px;">
         <img src="${top.photo_url}" alt="${top.name}" class="thumb-lg">
         <div>
-          <div class="big-number">${window.t("hero_summary", { name: top.name, days: top.days_left })}</div>
+          <div class="big-number">${heroText}</div>
           <div style="margin-top:8px;">
             <span class="status-chip status-${top.status}">${topMeta.icon} ${topMeta.label}</span>
+            ${renderDataNotesHTML(top)}
           </div>
         </div>
       </div>
@@ -262,14 +293,14 @@ function renderHome() {
         </section>
 
         <section class="dash-card">
-          <h2 class="section-title">${window.t("storage_room_title")}</h2>
+          <h2 class="section-title">${window.t("storage_room_title")}${state.ambient.is_stale ? `<span class="data-note">${window.t("data_old_warning")}</span>` : ""}</h2>
           <div class="room-strip">
             <div class="room-item">
-              <div class="room-val">🌡 ${state.ambient.temp_c}°C</div>
+              <div class="room-val">🌡 ${state.ambient.temp_c !== null && state.ambient.temp_c !== undefined ? `${state.ambient.temp_c}°C` : "—"}</div>
               <div class="room-label">${window.t("label_temp")}</div>
             </div>
             <div class="room-item">
-              <div class="room-val">💧 ${state.ambient.rh_pct}%</div>
+              <div class="room-val">💧 ${state.ambient.rh_pct !== null && state.ambient.rh_pct !== undefined ? `${state.ambient.rh_pct}%` : "—"}</div>
               <div class="room-label">${window.t("label_humidity")}</div>
             </div>
             <div class="room-item">
@@ -325,10 +356,11 @@ function renderBatchDetail(detail, prefix, isInlinePreview = false) {
           : ""
       }
 
-      <div class="big-number">${window.t("days_left_long", { days: detail.days_left })}</div>
-      <div style="display:flex;align-items:center;gap:10px;margin:8px 0;">
+      <div class="big-number">${detail.days_left === null || detail.days_left === undefined ? window.t("waiting_for_data") : window.t("days_left_long", { days: detail.days_left })}</div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap;">
         <span class="status-chip status-${detail.status}">${sm.icon} ${sm.label}</span>
         <strong>${stageDisplayWord(detail.stage)}</strong>
+        ${renderDataNotesHTML(detail)}
       </div>
       <p style="margin-bottom:12px;">${sm.advice}</p>
 
@@ -458,7 +490,7 @@ function renderBatchesManage() {
                 <div class="batch-row-name">${b.name}</div>
                 ${
                   state.batchesTab === "active"
-                    ? `<div class="batch-row-days">${window.t("days_left_short", { days: b.days_left })} • <span class="status-chip status-${b.status}">${sm.icon} ${sm.label}</span></div>`
+                    ? `<div class="batch-row-days">${formatDaysShort(b.days_left)} • <span class="status-chip status-${b.status}">${sm.icon} ${sm.label}</span>${renderDataNotesHTML(b)}</div>`
                     : `<div class="batch-row-days">${window.t("sold_on", { date: b.sold_on || "—" })}</div>`
                 }
               </div>

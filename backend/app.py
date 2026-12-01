@@ -20,7 +20,7 @@ from PIL import Image
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from backend.config import settings
@@ -1095,6 +1095,52 @@ def reset_gas_baseline(
     """Reset the ambient gas baseline warm-up window for a new monitoring run."""
     state = crud.reset_ambient_gas_baseline(db, baseline_ohm=baseline_ohm)
     return {"status": "success", **state}
+
+
+def _parse_optional_iso_dt(value: Optional[str], param_name: str) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid ISO timestamp for '{param_name}': {value}")
+
+
+@app.get("/api/telemetry/export/csv")
+def export_telemetry_csv(
+    from_raw: Optional[str] = Query(None, alias="from", description="Start ISO timestamp filter"),
+    to_raw: Optional[str] = Query(None, alias="to", description="End ISO timestamp filter"),
+    source: Optional[str] = Query(None, description="Optional source filter (live, simulated, recorded)"),
+    db: Session = Depends(get_db),
+):
+    """Export ambient telemetry and aligned per-batch weights as chunked RFC 4180 CSV."""
+    from_ts = _parse_optional_iso_dt(from_raw, "from")
+    to_ts = _parse_optional_iso_dt(to_raw, "to")
+
+    now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    src_slug = source if source else "all"
+    filename = f"spoilage_telemetry_{src_slug}_{now_str}.csv"
+    headers = {
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Content-Type": "text/csv; charset=utf-8",
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    return StreamingResponse(
+        content=crud.iter_telemetry_csv_chunks(
+            db=db,
+            from_ts=from_ts,
+            to_ts=to_ts,
+            source=source,
+            chunk_size=100,
+        ),
+        media_type="text/csv",
+        headers=headers,
+    )
 
 
 @app.get("/api/alerts")

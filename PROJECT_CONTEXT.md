@@ -97,7 +97,7 @@ which day's image is shown (crossfade between adjacent days if needed) and
 feeds a matching synthetic sensor reading into the *same* fusion model used
 for live data.
 
-**Run the real trained vision model live on these real images during the
+**Run the real trained vision model (`RF colour-feature baseline, MobileNet as a stretch goal`) live on these real images during the
 simulation**, rather than pre-scripting its output — only the time control and
 environment sliders are simulated; the inference itself is real. This is both
 less work and more credible.
@@ -221,7 +221,7 @@ planned — this file supersedes any earlier timeline split that said otherwise.
 | Firmware | Arduino framework (C/C++) for ESP32-CAM; Wokwi for simulation |
 | Simulator | Python (`paho-mqtt`), parametric decay curves with noise |
 | Transport & storage | Mosquitto (MQTT), FastAPI, SQLite |
-| Vision | Python, PyTorch or TensorFlow, pretrained MobileNet-style backbone fine-tuned on banana data |
+| Vision | Python, RF colour-feature baseline (`scikit-learn`), MobileNet as a stretch goal |
 | Fusion & ranking | Python; rule-based score first, scikit-learn model second |
 | Dashboard | HTML/JS + a charting library, served by FastAPI; live mode + simulation mode |
 | Collaboration | Git + GitHub (see Section 9) |

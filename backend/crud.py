@@ -1,7 +1,10 @@
 """Database CRUD utilities and query operations."""
 
+from bisect import bisect_right
+import csv
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+import io
+from typing import Dict, Iterator, List, Optional
 import json
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func
@@ -333,3 +336,98 @@ def get_recent_notifications(db: Session, limit: int = 20) -> List[models.Notifi
         .limit(limit)
         .all()
     )
+
+
+def iter_telemetry_csv_chunks(
+    db: Session,
+    from_ts: Optional[datetime] = None,
+    to_ts: Optional[datetime] = None,
+    source: Optional[str] = None,
+    chunk_size: int = 100,
+) -> Iterator[str]:
+    """Stream ambient telemetry and aligned per-batch weights as RFC 4180 CSV chunks."""
+    query = db.query(models.AmbientTelemetry)
+    if from_ts is not None:
+        query = query.filter(models.AmbientTelemetry.ts >= from_ts)
+    if to_ts is not None:
+        query = query.filter(models.AmbientTelemetry.ts <= to_ts)
+    if source:
+        query = query.filter(models.AmbientTelemetry.source == source)
+
+    telemetry_rows = query.order_by(models.AmbientTelemetry.ts).all()
+    batches = get_all_batches(db)
+    batch_ids = [b.id for b in batches]
+
+    # Pre-fetch per-batch weight timelines for O(log W) nearest-prior alignment
+    weight_series: Dict[str, tuple[List[datetime], List[float]]] = {}
+    for b_id in batch_ids:
+        w_rows = (
+            db.query(models.WeightReading)
+            .filter(models.WeightReading.batch_id == b_id)
+            .order_by(models.WeightReading.ts)
+            .all()
+        )
+        ts_list = [
+            (w.ts if w.ts.tzinfo is not None else w.ts.replace(tzinfo=timezone.utc))
+            for w in w_rows
+        ]
+        val_list = [w.weight_g for w in w_rows]
+        weight_series[b_id] = (ts_list, val_list)
+
+    gas_baseline = get_ambient_gas_baseline(db)
+    baseline_ohm = gas_baseline["baseline_ohm"]
+
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+
+    header = [
+        "timestamp",
+        "source",
+        "mode",
+        "temp_c",
+        "rh_pct",
+        "gas_res_ohm",
+        "gas_deviation_pct",
+    ] + [f"weight_{b_id}_g" for b_id in batch_ids]
+    writer.writerow(header)
+    yield output.getvalue()
+    output.seek(0)
+    output.truncate(0)
+
+    for idx, row in enumerate(telemetry_rows, start=1):
+        row_ts = row.ts if row.ts.tzinfo is not None else row.ts.replace(tzinfo=timezone.utc)
+        src = row.source or "live"
+        mode = "simulation" if src == "simulated" else src
+
+        if baseline_ohm and baseline_ohm > 0 and row.gas_res_ohm < baseline_ohm:
+            dev_pct = round(((baseline_ohm - row.gas_res_ohm) / baseline_ohm) * 100.0, 1)
+        else:
+            dev_pct = 0.0
+
+        weight_cols = []
+        for b_id in batch_ids:
+            ts_list, val_list = weight_series[b_id]
+            pos = bisect_right(ts_list, row_ts) - 1
+            weight_cols.append(f"{val_list[pos]:.1f}" if pos >= 0 else "")
+
+        writer.writerow(
+            [
+                row_ts.isoformat(),
+                src,
+                mode,
+                f"{row.temp_c:.2f}",
+                f"{row.rh_pct:.2f}",
+                f"{row.gas_res_ohm:.1f}",
+                f"{dev_pct:.1f}",
+            ]
+            + weight_cols
+        )
+
+        if idx % chunk_size == 0:
+            yield output.getvalue()
+            output.seek(0)
+            output.truncate(0)
+
+    remainder = output.getvalue()
+    if remainder:
+        yield remainder

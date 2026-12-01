@@ -16,6 +16,8 @@ window.I18N = {
     updated_ago: "Updated {time}",
     updated_just_now: "Updated just now",
     data_old_warning: "Data is old",
+    incomplete_data_warning: "Incomplete data",
+    waiting_for_data: "Waiting for data",
 
     // Navigation
     nav_home: "Home",
@@ -27,6 +29,8 @@ window.I18N = {
     status_sell_today: "Sell today",
     status_sell_soon: "Sell soon",
     status_fine: "Fine",
+    status_waiting: "Waiting for data",
+    advice_waiting: "Waiting for sensor or camera data.",
 
     // Ripeness stages in plain words
     stage_green: "Green",
@@ -134,6 +138,8 @@ window.I18N = {
     updated_ago: "{time} पहले अपडेट किया गया",
     updated_just_now: "अभी अपडेट किया गया",
     data_old_warning: "डेटा पुराना है",
+    incomplete_data_warning: "अधूरा डेटा",
+    waiting_for_data: "डेटा की प्रतीक्षा है",
 
     nav_home: "होम",
     nav_batches: "बैच",
@@ -143,6 +149,8 @@ window.I18N = {
     status_sell_today: "आज बेचें",
     status_sell_soon: "जल्द बेचें",
     status_fine: "ठीक है",
+    status_waiting: "डेटा की प्रतीक्षा है",
+    advice_waiting: "सेंसर या कैमरे के डेटा की प्रतीक्षा है।",
 
     stage_green: "हरा",
     stage_yellow: "पीला",
@@ -243,6 +251,8 @@ window.I18N = {
     updated_ago: "{time} ಹಿಂದೆ ನವೀಕರಿಸಲಾಗಿದೆ",
     updated_just_now: "ಈಗಷ್ಟೇ ನವೀಕರಿಸಲಾಗಿದೆ",
     data_old_warning: "ಡೇಟಾ ಹಳೆಯದಾಗಿದೆ",
+    incomplete_data_warning: "ಅಪೂರ್ಣ ಡೇಟಾ",
+    waiting_for_data: "ಡೇಟಾಗಾಗಿ ಕಾಯುತ್ತಿದೆ",
 
     nav_home: "ಮುಖಪುಟ",
     nav_batches: "ಬ್ಯಾಚ್‌ಗಳು",
@@ -252,6 +262,8 @@ window.I18N = {
     status_sell_today: "ಇಂದೇ ಮಾರಿ",
     status_sell_soon: "ಶೀಘ್ರ ಮಾರಿ",
     status_fine: "ಚೆನ್ನಾಗಿದೆ",
+    status_waiting: "ಡೇಟಾಗಾಗಿ ಕಾಯುತ್ತಿದೆ",
+    advice_waiting: "ಸೆನ್ಸರ್ ಅಥವಾ ಕ್ಯಾಮೆರಾ ಡೇಟಾಗಾಗಿ ಕಾಯುತ್ತಿದೆ.",
 
     stage_green: "ಹಸಿರು",
     stage_yellow: "ಹಳದಿ",
