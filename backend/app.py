@@ -29,7 +29,11 @@ from backend import models, crud, schemas, fusion, notifier
 from backend.mqtt_listener import MQTTIngestionWorker
 from simulator.sensor_sim import AmbientSensorSimulator
 from simulator.weight_sim import MultiBatchWeightSimulator
-from simulator.image_replay import ImageReplayEngine
+from simulator.image_replay import (
+    ImageReplayEngine,
+    apply_temporal_smoothing,
+    classify_replayed_frame,
+)
 from vision.classifier import BananaRipenessClassifier
 from vision.cropper import MultiBatchCropper
 from vision.normalizer import LightingNormalizer
@@ -790,19 +794,53 @@ async def step_simulation(db: Session = Depends(get_db)):
     for w in weights:
         mqtt_worker.process_payload(f"spoilage/{w.batch_id}/weight", w.model_dump(mode="json"))
 
-    # 3. Step images for batches
+    # 3. Step images for batches using real vision inference (memoized) + temporal smoothing
+    vision_meta: Dict[str, Any] = {}
     for batch_id in ["B1", "B2", "B3"]:
-        img_path = image_replay.get_image_path(batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c)
-        stage = image_replay.get_stage_for_time(batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c)
+        prev_vision = crud.get_latest_vision(db, batch_id)
+        prev_smoothed = prev_vision.ripeness_stage if prev_vision else None
+
+        img_path, in_training_set = image_replay.get_held_out_frame_for_time(
+            batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c
+        )
+        if img_path is not None and Path(img_path).exists():
+            classification = classify_replayed_frame(img_path, vision_classifier)
+            raw_stage = float(classification["ripeness_stage"])
+            confidence = float(classification.get("confidence", 0.85))
+            brown_spot_ratio = float(classification.get("brown_spot_ratio", 0.0))
+            model_version = classification.get("model_version")
+            inference_source = classification.get("inference_source", "model")
+        else:
+            raw_stage = image_replay.get_stage_for_time(
+                batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c
+            )
+            confidence = 1.0
+            brown_spot_ratio = 0.08 if raw_stage >= 5.5 else 0.0
+            model_version = "dataset-replay-schedule"
+            inference_source = "dataset_label"
+            in_training_set = False
+
+        smoothed_stage = apply_temporal_smoothing(raw_stage, prev_smoothed)
+
         crud.log_vision_assessment(
             db=db,
             batch_id=batch_id,
             ts=sensor_sim.simulated_time,
-            image_path=str(img_path),
-            ripeness_stage=stage,
-            confidence=0.95,
-            brown_spot_ratio=0.08 if stage >= 5.5 else 0.0,
+            image_path=str(img_path) if img_path is not None else "",
+            ripeness_stage=smoothed_stage,
+            confidence=confidence,
+            brown_spot_ratio=brown_spot_ratio,
+            ripeness_stage_raw=raw_stage,
+            model_version=model_version,
+            inference_source=inference_source,
         )
+        vision_meta[batch_id] = {
+            "ripeness_stage": smoothed_stage,
+            "ripeness_stage_raw": raw_stage,
+            "model_version": model_version,
+            "inference_source": inference_source,
+            "frame_in_training_set": in_training_set,
+        }
 
     # 4. Re-rank all batches using simulated clock
     mqtt_worker._evaluate_all_batches(
@@ -826,6 +864,7 @@ async def step_simulation(db: Session = Depends(get_db)):
         "simulated_time": sensor_sim.simulated_time,
         "telemetry": telemetry,
         "batches": batches_summary,
+        "vision_meta": vision_meta,
     }
 
 
