@@ -17,12 +17,13 @@ from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 from PIL import Image
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
+from backend.config import settings
 from backend.database import get_db, init_db, SessionLocal
 from backend import models, crud, schemas, fusion, notifier
 from backend.mqtt_listener import MQTTIngestionWorker
@@ -248,16 +249,41 @@ def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
     return results
 
 
+def _verify_optional_device_token(x_device_token: Optional[str]) -> None:
+    """Enforce X-Device-Token authentication when ENABLE_DEVICE_TOKEN_AUTH is True."""
+    if not settings.ENABLE_DEVICE_TOKEN_AUTH:
+        return
+    if not x_device_token or x_device_token != settings.DEVICE_TOKEN_SECRET:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing X-Device-Token header.",
+        )
+
+
+def _ensure_not_recorded_batch(db: Session, batch_id: str) -> None:
+    """Protect batches tagged 'recorded' from being overwritten by device/live routes."""
+    existing = crud.get_batch(db, batch_id)
+    if existing and existing.source_type == "recorded":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Batch '{batch_id}' is tagged 'recorded' and cannot be overwritten or relabelled by a device route.",
+        )
+
+
 @app.post("/api/batches")
 def create_or_update_batch(batch_data: schemas.BatchStatus, db: Session = Depends(get_db)):
     """Register or update a monitored produce batch."""
-    batch = crud.create_batch(
-        db=db,
-        batch_id=batch_data.id,
-        name=batch_data.name,
-        initial_weight_g=batch_data.initial_weight_g,
-        source_type=batch_data.source_type,
-    )
+    try:
+        batch = crud.create_batch(
+            db=db,
+            batch_id=batch_data.id,
+            name=batch_data.name,
+            initial_weight_g=batch_data.initial_weight_g,
+            source_type=batch_data.source_type,
+            protect_recorded=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     return {"message": "Batch saved", "batch": {"id": batch.id, "name": batch.name}}
 
 
@@ -298,11 +324,46 @@ def get_batch_history(batch_id: str, db: Session = Depends(get_db)):
 # --- Telemetry Ingestion Endpoints ---
 
 @app.post("/api/telemetry")
-async def ingest_ambient_telemetry(telemetry: schemas.AmbientTelemetry, db: Session = Depends(get_db)):
-    """HTTP endpoint to ingest ambient telemetry (useful as fallback or simulation driver)."""
-    mqtt_worker.process_payload("spoilage/ambient/telemetry", telemetry.model_dump(mode="json"))
-    await ws_manager.broadcast("ambient_telemetry", telemetry.model_dump(mode="json"))
-    return {"status": "success", "message": "Telemetry processed"}
+async def ingest_ambient_telemetry(
+    telemetry: schemas.AmbientTelemetry,
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
+    db: Session = Depends(get_db),
+):
+    """HTTP endpoint for live/device ambient telemetry (server-enforces source='live')."""
+    _verify_optional_device_token(x_device_token)
+    enforced_payload = telemetry.model_dump(mode="json")
+    enforced_payload["source"] = "live"
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", enforced_payload, enforced_source="live")
+    await ws_manager.broadcast("ambient_telemetry", enforced_payload)
+    return {"status": "success", "message": "Telemetry processed", "source": "live"}
+
+
+@app.post("/api/telemetry/physical")
+async def ingest_physical_telemetry(
+    telemetry: schemas.AmbientTelemetry,
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
+    db: Session = Depends(get_db),
+):
+    """Dedicated physical hardware telemetry endpoint (server-enforces source='live')."""
+    _verify_optional_device_token(x_device_token)
+    enforced_payload = telemetry.model_dump(mode="json")
+    enforced_payload["source"] = "live"
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", enforced_payload, enforced_source="live")
+    await ws_manager.broadcast("ambient_telemetry", enforced_payload)
+    return {"status": "success", "message": "Physical telemetry processed", "source": "live"}
+
+
+@app.post("/api/telemetry/simulated")
+async def ingest_simulated_telemetry(
+    telemetry: schemas.AmbientTelemetry,
+    db: Session = Depends(get_db),
+):
+    """Dedicated simulated telemetry endpoint (server-enforces source='simulated')."""
+    enforced_payload = telemetry.model_dump(mode="json")
+    enforced_payload["source"] = "simulated"
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", enforced_payload, enforced_source="simulated")
+    await ws_manager.broadcast("ambient_telemetry", enforced_payload)
+    return {"status": "success", "message": "Simulated telemetry processed", "source": "simulated"}
 
 
 @app.get("/api/telemetry/latest")
@@ -338,10 +399,17 @@ def get_telemetry_history(hours: float = Query(24.0, ge=0.1, le=168.0), db: Sess
 
 
 @app.post("/api/weight")
-async def ingest_weight(weight_data: schemas.BatchWeight, db: Session = Depends(get_db)):
+async def ingest_weight(
+    weight_data: schemas.BatchWeight,
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
+    db: Session = Depends(get_db),
+):
     """HTTP endpoint to ingest per-batch load cell readings."""
-    mqtt_worker.process_payload(f"spoilage/{weight_data.batch_id}/weight", weight_data.model_dump(mode="json"))
-    await ws_manager.broadcast("batch_weight", weight_data.model_dump(mode="json"))
+    _verify_optional_device_token(x_device_token)
+    _ensure_not_recorded_batch(db, weight_data.batch_id)
+    payload = weight_data.model_dump(mode="json")
+    mqtt_worker.process_payload(f"spoilage/{weight_data.batch_id}/weight", payload)
+    await ws_manager.broadcast("batch_weight", payload)
     return {"status": "success", "message": "Weight recorded"}
 
 
@@ -350,9 +418,11 @@ async def ingest_weight(weight_data: schemas.BatchWeight, db: Session = Depends(
 @app.post("/upload/composite")
 async def upload_composite_frame(
     image: UploadFile = File(...),
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
     db: Session = Depends(get_db),
 ):
     """Receive a single wide-angle frame, crop into per-batch ROIs, normalize, and classify."""
+    _verify_optional_device_token(x_device_token)
     timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     composite_dest = UPLOAD_DIR / f"composite_{timestamp_str}.jpg"
 
@@ -377,6 +447,9 @@ async def upload_composite_frame(
         # 2. Process each batch crop
         for batch_id in ["B1", "B2", "B3"]:
             if batch_id in crops:
+                existing_batch = crud.get_batch(db, batch_id)
+                if existing_batch and existing_batch.source_type == "recorded":
+                    continue
                 norm_crop = lighting_normalizer.normalize(crops[batch_id], gains)
                 crop_path = UPLOAD_DIR / f"{batch_id}_{timestamp_str}.jpg"
                 norm_crop.save(crop_path, "JPEG")
@@ -441,9 +514,12 @@ async def upload_composite_frame(
 async def upload_batch_image(
     batch_id: str,
     image: UploadFile = File(...),
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
     db: Session = Depends(get_db),
 ):
     """Receive per-batch image, save file, assess ripeness stage, and trigger re-ranking."""
+    _verify_optional_device_token(x_device_token)
+    _ensure_not_recorded_batch(db, batch_id)
     batch = crud.get_batch(db, batch_id)
     if not batch:
         # Create on the fly if not exists
@@ -613,7 +689,11 @@ async def step_simulation(db: Session = Depends(get_db)):
     """Step the simulation clock forward and generate/persist new telemetry, weights, and predictions."""
     # 1. Step ambient climate
     telemetry = sensor_sim.step(real_dt_seconds=1.0)
-    mqtt_worker.process_payload("spoilage/ambient/telemetry", telemetry.model_dump(mode="json"))
+    mqtt_worker.process_payload(
+        "spoilage/ambient/telemetry",
+        telemetry.model_dump(mode="json"),
+        enforced_source="simulated",
+    )
 
     # 2. Step multi-batch weights
     weights = weight_sim.step(current_time=sensor_sim.simulated_time, temp_c=telemetry.temp_c)
@@ -853,7 +933,7 @@ def get_vendor_alerts(limit: int = 30, db: Session = Depends(get_db)):
 
 @app.get("/api/meta")
 def get_app_meta(db: Session = Depends(get_db)):
-    """Return active data mode and last updated timestamp."""
+    """Return active data mode, last updated timestamp, and MQTT rejected readings count."""
     latest = crud.get_latest_ambient(db)
     mode = "simulation"
     if latest and latest.source in ("recorded", "live", "simulated"):
@@ -861,6 +941,7 @@ def get_app_meta(db: Session = Depends(get_db)):
     return {
         "mode": mode,
         "last_updated": latest.ts.isoformat() if latest else datetime.now(timezone.utc).isoformat(),
+        "rejected_readings": mqtt_worker.rejected_readings,
     }
 
 

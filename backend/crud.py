@@ -15,10 +15,19 @@ def create_batch(
     name: str,
     initial_weight_g: float,
     source_type: str = "simulated",
+    protect_recorded: bool = False,
 ) -> models.Batch:
-    """Create or overwrite a produce batch."""
+    """Create or update a produce batch.
+
+    When `protect_recorded=True`, an existing batch with `source_type == "recorded"`
+    cannot be relabelled or overwritten by non-recorded sources.
+    """
     existing = db.query(models.Batch).filter(models.Batch.id == batch_id).first()
     if existing:
+        if protect_recorded and existing.source_type == "recorded" and source_type != "recorded":
+            raise ValueError(
+                f"Batch '{batch_id}' is tagged 'recorded' and cannot be relabelled or overwritten as '{source_type}'."
+            )
         existing.name = name
         existing.initial_weight_g = initial_weight_g
         existing.source_type = source_type
