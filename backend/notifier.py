@@ -258,8 +258,8 @@ def evaluate_and_notify_batches(
     """Scan ranked batches and dispatch notifications for any in CRITICAL or HIGH state."""
     dispatched = []
     for item in ranked_results:
-        # Only notify for urgent batches (RSL <= 2.5 days)
-        if item.urgency_level in ("CRITICAL", "HIGH"):
+        # Only notify for urgent batches with a valid RSL <= 2.5 days
+        if item.predicted_rsl_days is not None and item.urgency_level in ("CRITICAL", "HIGH"):
             if should_send_alert(db, item.batch_id, item.urgency_level):
                 batch = crud.get_batch(db, item.batch_id)
                 batch_name = batch.name if batch else f"Batch {item.batch_id}"

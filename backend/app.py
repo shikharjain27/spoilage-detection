@@ -17,18 +17,23 @@ from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 from PIL import Image
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
+from backend.config import settings
 from backend.database import get_db, init_db, SessionLocal
 from backend import models, crud, schemas, fusion, notifier
 from backend.mqtt_listener import MQTTIngestionWorker
 from simulator.sensor_sim import AmbientSensorSimulator
 from simulator.weight_sim import MultiBatchWeightSimulator
-from simulator.image_replay import ImageReplayEngine
+from simulator.image_replay import (
+    ImageReplayEngine,
+    apply_temporal_smoothing,
+    classify_replayed_frame,
+)
 from vision.classifier import BananaRipenessClassifier
 from vision.cropper import MultiBatchCropper
 from vision.normalizer import LightingNormalizer
@@ -199,10 +204,23 @@ def get_system_status(db: Session = Depends(get_db)):
 
 # --- Batch Management Endpoints ---
 
+def _resolve_clock_for_batch(
+    batch_source_type: str,
+    latest_ambient: Optional[models.AmbientTelemetry],
+) -> tuple[str, Optional[datetime]]:
+    """Return (data_source, reference_time) using the data source's own clock."""
+    if batch_source_type == "recorded" or (latest_ambient and latest_ambient.source == "recorded"):
+        return "recorded", None
+    if batch_source_type == "simulated" or (latest_ambient and latest_ambient.source == "simulated"):
+        return "simulated", sensor_sim.simulated_time
+    return "live", datetime.now(timezone.utc)
+
+
 @app.get("/api/batches")
 def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
     """List batches along with their latest weight, vision stage, and Sell-First prediction."""
     batches = crud.get_all_batches(db, status=status)
+    latest_ambient = crud.get_latest_ambient(db)
     results = []
 
     for b in batches:
@@ -225,6 +243,25 @@ def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
             except Exception:
                 pass
 
+        has_vision = latest_vision is not None
+        has_telemetry = latest_ambient is not None
+        if has_vision and has_telemetry:
+            completeness = "COMPLETE"
+        elif (not has_vision) and (has_telemetry or loss_rate is not None):
+            completeness = "INCOMPLETE_VISION_PENDING"
+        elif has_vision and (not has_telemetry):
+            completeness = "INCOMPLETE_TELEMETRY_MISSING"
+        else:
+            completeness = "NO_DATA_AVAILABLE"
+
+        data_source, ref_time = _resolve_clock_for_batch(b.source_type, latest_ambient)
+        staleness = fusion.evaluate_staleness(
+            last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+            last_vision_time=latest_vision.ts if latest_vision else None,
+            reference_time=ref_time,
+            data_source=data_source,
+        )
+
         results.append({
             "id": b.id,
             "name": b.name,
@@ -234,30 +271,70 @@ def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
             "daily_loss_rate_pct": loss_rate,
             "source_type": b.source_type,
             "status": b.status,
-            "ripeness_stage": latest_vision.ripeness_stage if latest_vision else 2.0,
-            "predicted_rsl_days": latest_pred.predicted_rsl_days if latest_pred else 5.0,
+            "ripeness_stage": latest_vision.ripeness_stage if latest_vision else None,
+            "ripeness_stage_raw": (
+                latest_vision.ripeness_stage_raw
+                if (latest_vision and latest_vision.ripeness_stage_raw is not None)
+                else (latest_vision.ripeness_stage if latest_vision else None)
+            ),
+            "model_version": latest_vision.model_version if latest_vision else None,
+            "inference_source": latest_vision.inference_source if latest_vision else None,
+            "predicted_rsl_days": latest_pred.predicted_rsl_days if latest_pred else None,
             "urgency_rank": latest_pred.urgency_rank if latest_pred else 99,
             "recommendation_code": latest_pred.recommendation_code if latest_pred else "HOLD",
-            "recommendation_text": latest_pred.recommendation_text if latest_pred else "Monitoring initialized.",
-            "primary_driver": latest_pred.primary_driver if latest_pred else "Baseline",
+            "recommendation_text": latest_pred.recommendation_text if latest_pred else "Waiting for data.",
+            "primary_driver": latest_pred.primary_driver if latest_pred else "Waiting for data",
+            "assessment_completeness": factor_breakdown.get("assessment_completeness", completeness),
+            "telemetry_is_stale": staleness["telemetry_is_stale"],
+            "vision_is_stale": staleness["vision_is_stale"],
+            "is_stale": staleness["is_stale"],
             "factor_breakdown": factor_breakdown,
         })
 
-    # Sort results by urgency_rank ascending
-    results.sort(key=lambda x: x["urgency_rank"])
+    # Sort results by predicted_rsl_days ascending (nulls last), then urgency_rank
+    results.sort(key=lambda x: (
+        x["predicted_rsl_days"] is None,
+        x["predicted_rsl_days"] if x["predicted_rsl_days"] is not None else float("inf"),
+        x["urgency_rank"],
+    ))
     return results
+
+
+def _verify_optional_device_token(x_device_token: Optional[str]) -> None:
+    """Enforce X-Device-Token authentication when ENABLE_DEVICE_TOKEN_AUTH is True."""
+    if not settings.ENABLE_DEVICE_TOKEN_AUTH:
+        return
+    if not x_device_token or x_device_token != settings.DEVICE_TOKEN_SECRET:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing X-Device-Token header.",
+        )
+
+
+def _ensure_not_recorded_batch(db: Session, batch_id: str) -> None:
+    """Protect batches tagged 'recorded' from being overwritten by device/live routes."""
+    existing = crud.get_batch(db, batch_id)
+    if existing and existing.source_type == "recorded":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Batch '{batch_id}' is tagged 'recorded' and cannot be overwritten or relabelled by a device route.",
+        )
 
 
 @app.post("/api/batches")
 def create_or_update_batch(batch_data: schemas.BatchStatus, db: Session = Depends(get_db)):
     """Register or update a monitored produce batch."""
-    batch = crud.create_batch(
-        db=db,
-        batch_id=batch_data.id,
-        name=batch_data.name,
-        initial_weight_g=batch_data.initial_weight_g,
-        source_type=batch_data.source_type,
-    )
+    try:
+        batch = crud.create_batch(
+            db=db,
+            batch_id=batch_data.id,
+            name=batch_data.name,
+            initial_weight_g=batch_data.initial_weight_g,
+            source_type=batch_data.source_type,
+            protect_recorded=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     return {"message": "Batch saved", "batch": {"id": batch.id, "name": batch.name}}
 
 
@@ -298,11 +375,46 @@ def get_batch_history(batch_id: str, db: Session = Depends(get_db)):
 # --- Telemetry Ingestion Endpoints ---
 
 @app.post("/api/telemetry")
-async def ingest_ambient_telemetry(telemetry: schemas.AmbientTelemetry, db: Session = Depends(get_db)):
-    """HTTP endpoint to ingest ambient telemetry (useful as fallback or simulation driver)."""
-    mqtt_worker.process_payload("spoilage/ambient/telemetry", telemetry.model_dump(mode="json"))
-    await ws_manager.broadcast("ambient_telemetry", telemetry.model_dump(mode="json"))
-    return {"status": "success", "message": "Telemetry processed"}
+async def ingest_ambient_telemetry(
+    telemetry: schemas.AmbientTelemetry,
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
+    db: Session = Depends(get_db),
+):
+    """HTTP endpoint for live/device ambient telemetry (server-enforces source='live')."""
+    _verify_optional_device_token(x_device_token)
+    enforced_payload = telemetry.model_dump(mode="json")
+    enforced_payload["source"] = "live"
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", enforced_payload, enforced_source="live")
+    await ws_manager.broadcast("ambient_telemetry", enforced_payload)
+    return {"status": "success", "message": "Telemetry processed", "source": "live"}
+
+
+@app.post("/api/telemetry/physical")
+async def ingest_physical_telemetry(
+    telemetry: schemas.AmbientTelemetry,
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
+    db: Session = Depends(get_db),
+):
+    """Dedicated physical hardware telemetry endpoint (server-enforces source='live')."""
+    _verify_optional_device_token(x_device_token)
+    enforced_payload = telemetry.model_dump(mode="json")
+    enforced_payload["source"] = "live"
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", enforced_payload, enforced_source="live")
+    await ws_manager.broadcast("ambient_telemetry", enforced_payload)
+    return {"status": "success", "message": "Physical telemetry processed", "source": "live"}
+
+
+@app.post("/api/telemetry/simulated")
+async def ingest_simulated_telemetry(
+    telemetry: schemas.AmbientTelemetry,
+    db: Session = Depends(get_db),
+):
+    """Dedicated simulated telemetry endpoint (server-enforces source='simulated')."""
+    enforced_payload = telemetry.model_dump(mode="json")
+    enforced_payload["source"] = "simulated"
+    mqtt_worker.process_payload("spoilage/ambient/telemetry", enforced_payload, enforced_source="simulated")
+    await ws_manager.broadcast("ambient_telemetry", enforced_payload)
+    return {"status": "success", "message": "Simulated telemetry processed", "source": "simulated"}
 
 
 @app.get("/api/telemetry/latest")
@@ -338,10 +450,17 @@ def get_telemetry_history(hours: float = Query(24.0, ge=0.1, le=168.0), db: Sess
 
 
 @app.post("/api/weight")
-async def ingest_weight(weight_data: schemas.BatchWeight, db: Session = Depends(get_db)):
+async def ingest_weight(
+    weight_data: schemas.BatchWeight,
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
+    db: Session = Depends(get_db),
+):
     """HTTP endpoint to ingest per-batch load cell readings."""
-    mqtt_worker.process_payload(f"spoilage/{weight_data.batch_id}/weight", weight_data.model_dump(mode="json"))
-    await ws_manager.broadcast("batch_weight", weight_data.model_dump(mode="json"))
+    _verify_optional_device_token(x_device_token)
+    _ensure_not_recorded_batch(db, weight_data.batch_id)
+    payload = weight_data.model_dump(mode="json")
+    mqtt_worker.process_payload(f"spoilage/{weight_data.batch_id}/weight", payload)
+    await ws_manager.broadcast("batch_weight", payload)
     return {"status": "success", "message": "Weight recorded"}
 
 
@@ -350,9 +469,11 @@ async def ingest_weight(weight_data: schemas.BatchWeight, db: Session = Depends(
 @app.post("/upload/composite")
 async def upload_composite_frame(
     image: UploadFile = File(...),
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
     db: Session = Depends(get_db),
 ):
     """Receive a single wide-angle frame, crop into per-batch ROIs, normalize, and classify."""
+    _verify_optional_device_token(x_device_token)
     timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     composite_dest = UPLOAD_DIR / f"composite_{timestamp_str}.jpg"
 
@@ -368,30 +489,38 @@ async def upload_composite_frame(
         if "REF" in crops:
             gains = lighting_normalizer.compute_gains(crops["REF"])
 
-        # Fetch latest ambient parameters
+        # Fetch latest ambient parameters (never fabricate defaults when missing)
         latest_ambient = crud.get_latest_ambient(db)
-        temp_c = latest_ambient.temp_c if latest_ambient else 25.0
-        rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
-        gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+        temp_c = latest_ambient.temp_c if latest_ambient else None
+        rh_pct = latest_ambient.rh_pct if latest_ambient else None
+        gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
+        gas_baseline = crud.get_ambient_gas_baseline(db)
 
         # 2. Process each batch crop
         for batch_id in ["B1", "B2", "B3"]:
             if batch_id in crops:
+                existing_batch = crud.get_batch(db, batch_id)
+                if existing_batch and existing_batch.source_type == "recorded":
+                    continue
                 norm_crop = lighting_normalizer.normalize(crops[batch_id], gains)
                 crop_path = UPLOAD_DIR / f"{batch_id}_{timestamp_str}.jpg"
                 norm_crop.save(crop_path, "JPEG")
 
                 classification = vision_classifier.classify_image(norm_crop)
                 stage = classification["ripeness_stage"]
+                now_ts = datetime.now(timezone.utc)
 
                 crud.log_vision_assessment(
                     db=db,
                     batch_id=batch_id,
-                    ts=datetime.now(timezone.utc),
+                    ts=now_ts,
                     image_path=str(crop_path),
                     ripeness_stage=stage,
                     confidence=classification["confidence"],
                     brown_spot_ratio=classification["brown_spot_ratio"],
+                    ripeness_stage_raw=stage,
+                    model_version=classification.get("model_version"),
+                    inference_source=classification.get("inference_source"),
                 )
 
                 loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
@@ -402,12 +531,16 @@ async def upload_composite_frame(
                     rh_pct=rh_pct,
                     gas_res_ohm=gas_res,
                     daily_weight_loss_pct=loss_rate,
+                    r_baseline_ohm=gas_baseline["baseline_ohm"],
+                    last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+                    last_vision_time=now_ts,
+                    data_source=existing_batch.source_type if existing_batch else "live",
                 )
 
                 crud.save_prediction(
                     db=db,
                     batch_id=batch_id,
-                    ts=datetime.now(timezone.utc),
+                    ts=now_ts,
                     predicted_rsl_days=pred.predicted_rsl_days,
                     urgency_rank=pred.urgency_rank,
                     recommendation_code=pred.recommendation_code,
@@ -421,6 +554,13 @@ async def upload_composite_frame(
                     "predicted_rsl_days": pred.predicted_rsl_days,
                     "stage_label": classification["stage_label"],
                     "brown_spot_ratio": classification["brown_spot_ratio"],
+                    "assessment_completeness": pred.assessment_completeness,
+                    "model_version": classification.get("model_version"),
+                    "inference_source": classification.get("inference_source"),
+                    "confidence_label": classification.get("confidence_label"),
+                    "is_mock_inference": classification.get("is_mock_inference", False),
+                    "top_class_prob": classification.get("top_class_prob"),
+                    "stage_uncertainty": classification.get("stage_uncertainty"),
                 }
 
     # Re-rank batches
@@ -441,9 +581,12 @@ async def upload_composite_frame(
 async def upload_batch_image(
     batch_id: str,
     image: UploadFile = File(...),
+    x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
     db: Session = Depends(get_db),
 ):
     """Receive per-batch image, save file, assess ripeness stage, and trigger re-ranking."""
+    _verify_optional_device_token(x_device_token)
+    _ensure_not_recorded_batch(db, batch_id)
     batch = crud.get_batch(db, batch_id)
     if not batch:
         # Create on the fly if not exists
@@ -464,29 +607,46 @@ async def upload_batch_image(
             new_stage = classification["ripeness_stage"]
             confidence = classification["confidence"]
             brown_spot_ratio = classification["brown_spot_ratio"]
+            model_version = classification.get("model_version")
+            inference_source = classification.get("inference_source")
+            confidence_label = classification.get("confidence_label")
+            is_mock_inference = classification.get("is_mock_inference", False)
+            top_class_prob = classification.get("top_class_prob")
+            stage_uncertainty = classification.get("stage_uncertainty")
     except Exception as e:
         logger.warning("Error during image classification (%s), falling back to baseline.", e)
         new_stage = 3.0
         confidence = 0.70
         brown_spot_ratio = 0.0
+        model_version = "error-fallback"
+        inference_source = "heuristic_fallback"
+        confidence_label = "error_fallback"
+        is_mock_inference = True
+        top_class_prob = None
+        stage_uncertainty = None
 
     # Record vision assessment
+    now_ts = datetime.now(timezone.utc)
     assessment = crud.log_vision_assessment(
         db=db,
         batch_id=batch_id,
-        ts=datetime.now(timezone.utc),
+        ts=now_ts,
         image_path=str(dest_path),
         ripeness_stage=new_stage,
         confidence=confidence,
         brown_spot_ratio=brown_spot_ratio,
+        ripeness_stage_raw=new_stage,
+        model_version=model_version,
+        inference_source=inference_source,
     )
 
-    # Recalculate fusion prediction with latest ambient conditions
+    # Recalculate fusion prediction with latest ambient conditions (never fabricate missing signals)
     latest_ambient = crud.get_latest_ambient(db)
-    temp_c = latest_ambient.temp_c if latest_ambient else 25.0
-    rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
-    gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+    temp_c = latest_ambient.temp_c if latest_ambient else None
+    rh_pct = latest_ambient.rh_pct if latest_ambient else None
+    gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
     loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
+    gas_baseline = crud.get_ambient_gas_baseline(db)
 
     pred = fusion.predict_batch_shelf_life(
         batch_id=batch_id,
@@ -495,13 +655,17 @@ async def upload_batch_image(
         rh_pct=rh_pct,
         gas_res_ohm=gas_res,
         daily_weight_loss_pct=loss_rate,
+        r_baseline_ohm=gas_baseline["baseline_ohm"],
+        last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+        last_vision_time=now_ts,
+        data_source=batch.source_type,
     )
 
     # Save prediction
     crud.save_prediction(
         db=db,
         batch_id=batch_id,
-        ts=datetime.now(timezone.utc),
+        ts=now_ts,
         predicted_rsl_days=pred.predicted_rsl_days,
         urgency_rank=pred.urgency_rank,
         recommendation_code=pred.recommendation_code,
@@ -526,6 +690,12 @@ async def upload_batch_image(
         "ripeness_stage": new_stage,
         "predicted_rsl_days": pred.predicted_rsl_days,
         "recommendation": pred.recommendation_text,
+        "model_version": model_version,
+        "inference_source": inference_source,
+        "confidence_label": confidence_label,
+        "is_mock_inference": is_mock_inference,
+        "top_class_prob": top_class_prob,
+        "stage_uncertainty": stage_uncertainty,
     }
 
 
@@ -613,29 +783,74 @@ async def step_simulation(db: Session = Depends(get_db)):
     """Step the simulation clock forward and generate/persist new telemetry, weights, and predictions."""
     # 1. Step ambient climate
     telemetry = sensor_sim.step(real_dt_seconds=1.0)
-    mqtt_worker.process_payload("spoilage/ambient/telemetry", telemetry.model_dump(mode="json"))
+    mqtt_worker.process_payload(
+        "spoilage/ambient/telemetry",
+        telemetry.model_dump(mode="json"),
+        enforced_source="simulated",
+    )
 
     # 2. Step multi-batch weights
     weights = weight_sim.step(current_time=sensor_sim.simulated_time, temp_c=telemetry.temp_c)
     for w in weights:
         mqtt_worker.process_payload(f"spoilage/{w.batch_id}/weight", w.model_dump(mode="json"))
 
-    # 3. Step images for batches
+    # 3. Step images for batches using real vision inference (memoized) + temporal smoothing
+    vision_meta: Dict[str, Any] = {}
     for batch_id in ["B1", "B2", "B3"]:
-        img_path = image_replay.get_image_path(batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c)
-        stage = image_replay.get_stage_for_time(batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c)
+        prev_vision = crud.get_latest_vision(db, batch_id)
+        prev_smoothed = prev_vision.ripeness_stage if prev_vision else None
+
+        img_path, in_training_set = image_replay.get_held_out_frame_for_time(
+            batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c
+        )
+        if img_path is not None and Path(img_path).exists():
+            classification = classify_replayed_frame(img_path, vision_classifier)
+            raw_stage = float(classification["ripeness_stage"])
+            confidence = float(classification.get("confidence", 0.85))
+            brown_spot_ratio = float(classification.get("brown_spot_ratio", 0.0))
+            model_version = classification.get("model_version")
+            inference_source = classification.get("inference_source", "model")
+        else:
+            raw_stage = image_replay.get_stage_for_time(
+                batch_id, sensor_sim.simulated_time, temp_c=telemetry.temp_c
+            )
+            confidence = 1.0
+            brown_spot_ratio = 0.08 if raw_stage >= 5.5 else 0.0
+            model_version = "dataset-replay-schedule"
+            inference_source = "dataset_label"
+            in_training_set = False
+
+        smoothed_stage = apply_temporal_smoothing(raw_stage, prev_smoothed)
+
         crud.log_vision_assessment(
             db=db,
             batch_id=batch_id,
             ts=sensor_sim.simulated_time,
-            image_path=str(img_path),
-            ripeness_stage=stage,
-            confidence=0.95,
-            brown_spot_ratio=0.08 if stage >= 5.5 else 0.0,
+            image_path=str(img_path) if img_path is not None else "",
+            ripeness_stage=smoothed_stage,
+            confidence=confidence,
+            brown_spot_ratio=brown_spot_ratio,
+            ripeness_stage_raw=raw_stage,
+            model_version=model_version,
+            inference_source=inference_source,
         )
+        vision_meta[batch_id] = {
+            "ripeness_stage": smoothed_stage,
+            "ripeness_stage_raw": raw_stage,
+            "model_version": model_version,
+            "inference_source": inference_source,
+            "frame_in_training_set": in_training_set,
+        }
 
-    # 4. Re-rank all batches
-    mqtt_worker._evaluate_all_batches(db, telemetry.temp_c, telemetry.rh_pct, telemetry.gas_res_ohm)
+    # 4. Re-rank all batches using simulated clock
+    mqtt_worker._evaluate_all_batches(
+        db,
+        telemetry.temp_c,
+        telemetry.rh_pct,
+        telemetry.gas_res_ohm,
+        reference_time=sensor_sim.simulated_time,
+        data_source="simulated",
+    )
 
     # Fetch updated batch states
     batches_summary = list_batches(status="active", db=db)
@@ -649,6 +864,7 @@ async def step_simulation(db: Session = Depends(get_db)):
         "simulated_time": sensor_sim.simulated_time,
         "telemetry": telemetry,
         "batches": batches_summary,
+        "vision_meta": vision_meta,
     }
 
 
@@ -686,7 +902,9 @@ def _stage_to_plain_word(stage: float) -> str:
     return "Spoiling"
 
 
-def _rsl_to_status(days_left: float) -> str:
+def _rsl_to_status(days_left: Optional[float]) -> str:
+    if days_left is None:
+        return "waiting"
     if days_left <= 2.0:
         return "sell_today"
     if days_left <= 4.0:
@@ -694,19 +912,9 @@ def _rsl_to_status(days_left: float) -> str:
     return "fine"
 
 
-def _gas_to_air_quality(gas_res_ohm: Optional[float]) -> str:
-    if gas_res_ohm is None:
-        return "Normal"
-    if gas_res_ohm < 22000:
-        return "High"
-    if gas_res_ohm < 34000:
-        return "Rising"
-    return "Normal"
-
-
 @app.get("/api/ranking")
 def get_ranking(status: str = "active", db: Session = Depends(get_db)):
-    """Vendor-facing ordered batch ranking list."""
+    """Vendor-facing ordered batch ranking list (null days_left sorts last)."""
     raw_batches = list_batches(status=status, db=db)
     ranked = []
     for b in raw_batches:
@@ -718,20 +926,27 @@ def get_ranking(status: str = "active", db: Session = Depends(get_db)):
             .all()
         )
         weight_trend = [w.weight_g for w in weights] if weights else [b["initial_weight_g"], b["current_weight_g"]]
-        days_left = round(float(b["predicted_rsl_days"]), 1)
+        days_left = round(float(b["predicted_rsl_days"]), 1) if b["predicted_rsl_days"] is not None else None
+        stage_num = b["ripeness_stage"]
+        stage_label = _stage_to_plain_word(stage_num) if stage_num is not None else "Waiting for data"
+        stage_idx = min(7, max(1, round(stage_num))) if stage_num is not None else 1
         ranked.append({
             "batch_id": b["id"],
             "name": b["name"],
             "days_left": days_left,
             "status": _rsl_to_status(days_left),
-            "stage": _stage_to_plain_word(b["ripeness_stage"]),
-            "photo_url": f"/static/assets/banana_stage_{min(7, max(1, round(b['ripeness_stage'])))}.svg",
+            "stage": stage_label,
+            "photo_url": f"/static/assets/banana_stage_{stage_idx}.svg",
             "weight_trend": weight_trend,
             "current_weight_g": b["current_weight_g"],
             "initial_weight_g": b["initial_weight_g"],
             "batch_status": b["status"],
+            "assessment_completeness": b["assessment_completeness"],
+            "telemetry_is_stale": b["telemetry_is_stale"],
+            "vision_is_stale": b["vision_is_stale"],
+            "is_stale": b["is_stale"],
         })
-    ranked.sort(key=lambda x: x["days_left"])
+    ranked.sort(key=lambda x: (x["days_left"] is None, x["days_left"] if x["days_left"] is not None else float("inf")))
     return ranked
 
 
@@ -764,8 +979,20 @@ def get_batch_detail(batch_id: str, db: Session = Depends(get_db)):
 
     latest_pred = preds[-1] if preds else None
     latest_vision = visions[-1] if visions else None
-    days_left = round(latest_pred.predicted_rsl_days, 1) if latest_pred else 5.0
-    stage_num = latest_vision.ripeness_stage if latest_vision else 2.0
+    latest_ambient = crud.get_latest_ambient(db)
+    days_left = (
+        round(latest_pred.predicted_rsl_days, 1)
+        if (latest_pred and latest_pred.predicted_rsl_days is not None)
+        else None
+    )
+    stage_num = latest_vision.ripeness_stage if latest_vision else None
+    data_source, ref_time = _resolve_clock_for_batch(batch.source_type, latest_ambient)
+    staleness = fusion.evaluate_staleness(
+        last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+        last_vision_time=latest_vision.ts if latest_vision else None,
+        reference_time=ref_time,
+        data_source=data_source,
+    )
 
     return {
         "batch_id": batch.id,
@@ -775,9 +1002,12 @@ def get_batch_detail(batch_id: str, db: Session = Depends(get_db)):
         "status": _rsl_to_status(days_left),
         "batch_status": batch.status,
         "days_left": days_left,
-        "stage": _stage_to_plain_word(stage_num),
-        "advice": latest_pred.recommendation_text if latest_pred else "Keep in cool storage.",
+        "stage": _stage_to_plain_word(stage_num) if stage_num is not None else "Waiting for data",
+        "advice": latest_pred.recommendation_text if latest_pred else "Waiting for data.",
         "signals": ["Recent batch photo", "Weight change on tray", "Storage room temperature & air"],
+        "is_stale": staleness["is_stale"],
+        "telemetry_is_stale": staleness["telemetry_is_stale"],
+        "vision_is_stale": staleness["vision_is_stale"],
         "photo_history": [
             {
                 "ts": v.ts.isoformat(),
@@ -818,21 +1048,99 @@ def delete_batch(batch_id: str, db: Session = Depends(get_db)):
 
 @app.get("/api/ambient")
 def get_ambient_simple(db: Session = Depends(get_db)):
-    """Shared storage room conditions in plain language."""
+    """Shared storage room conditions using dynamic ambient gas baseline."""
     latest = crud.get_latest_ambient(db)
+    gas_baseline = crud.get_ambient_gas_baseline(db)
     if not latest:
         return {
-            "temp_c": 27.0,
-            "rh_pct": 68.0,
+            "temp_c": None,
+            "rh_pct": None,
             "air_quality": "Normal",
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "baseline_ohm": gas_baseline["baseline_ohm"],
+            "baseline_source": gas_baseline["baseline_source"],
+            "gas_deviation_pct": 0.0,
+            "is_stale": False,
+            "ts": None,
         }
+    gas_info = fusion.classify_gas_status(latest.gas_res_ohm, gas_baseline["baseline_ohm"])
+    data_source, ref_time = _resolve_clock_for_batch(latest.source or "live", latest)
+    staleness = fusion.evaluate_staleness(
+        last_telemetry_time=latest.ts,
+        reference_time=ref_time,
+        data_source=data_source,
+    )
     return {
         "temp_c": round(latest.temp_c, 1),
         "rh_pct": round(latest.rh_pct, 1),
-        "air_quality": _gas_to_air_quality(latest.gas_res_ohm),
+        "air_quality": gas_info["air_quality"],
+        "baseline_ohm": gas_baseline["baseline_ohm"],
+        "baseline_source": gas_baseline["baseline_source"],
+        "gas_deviation_pct": gas_info["deviation_pct"],
+        "is_stale": staleness["telemetry_is_stale"],
         "ts": latest.ts.isoformat(),
     }
+
+
+@app.get("/api/gas-baseline")
+def get_gas_baseline_status(db: Session = Depends(get_db)):
+    """Return current shared ambient gas baseline and source metadata."""
+    return crud.get_ambient_gas_baseline(db)
+
+
+@app.post("/api/gas-baseline/reset")
+def reset_gas_baseline(
+    baseline_ohm: Optional[float] = Query(None, gt=0.0),
+    db: Session = Depends(get_db),
+):
+    """Reset the ambient gas baseline warm-up window for a new monitoring run."""
+    state = crud.reset_ambient_gas_baseline(db, baseline_ohm=baseline_ohm)
+    return {"status": "success", **state}
+
+
+def _parse_optional_iso_dt(value: Optional[str], param_name: str) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid ISO timestamp for '{param_name}': {value}")
+
+
+@app.get("/api/telemetry/export/csv")
+def export_telemetry_csv(
+    from_raw: Optional[str] = Query(None, alias="from", description="Start ISO timestamp filter"),
+    to_raw: Optional[str] = Query(None, alias="to", description="End ISO timestamp filter"),
+    source: Optional[str] = Query(None, description="Optional source filter (live, simulated, recorded)"),
+    db: Session = Depends(get_db),
+):
+    """Export ambient telemetry and aligned per-batch weights as chunked RFC 4180 CSV."""
+    from_ts = _parse_optional_iso_dt(from_raw, "from")
+    to_ts = _parse_optional_iso_dt(to_raw, "to")
+
+    now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    src_slug = source if source else "all"
+    filename = f"spoilage_telemetry_{src_slug}_{now_str}.csv"
+    headers = {
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Content-Type": "text/csv; charset=utf-8",
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    return StreamingResponse(
+        content=crud.iter_telemetry_csv_chunks(
+            db=db,
+            from_ts=from_ts,
+            to_ts=to_ts,
+            source=source,
+            chunk_size=100,
+        ),
+        media_type="text/csv",
+        headers=headers,
+    )
 
 
 @app.get("/api/alerts")
@@ -853,7 +1161,7 @@ def get_vendor_alerts(limit: int = 30, db: Session = Depends(get_db)):
 
 @app.get("/api/meta")
 def get_app_meta(db: Session = Depends(get_db)):
-    """Return active data mode and last updated timestamp."""
+    """Return active data mode, last updated timestamp, and MQTT rejected readings count."""
     latest = crud.get_latest_ambient(db)
     mode = "simulation"
     if latest and latest.source in ("recorded", "live", "simulated"):
@@ -861,6 +1169,7 @@ def get_app_meta(db: Session = Depends(get_db)):
     return {
         "mode": mode,
         "last_updated": latest.ts.isoformat() if latest else datetime.now(timezone.utc).isoformat(),
+        "rejected_readings": mqtt_worker.rejected_readings,
     }
 
 
@@ -904,9 +1213,9 @@ async def websocket_live_feed(websocket: WebSocket):
                 "event": "initial_state",
                 "data": {
                     "latest_ambient": {
-                        "temp_c": latest_ambient.temp_c if latest_ambient else 25.0,
-                        "rh_pct": latest_ambient.rh_pct if latest_ambient else 70.0,
-                        "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else 42000.0,
+                        "temp_c": latest_ambient.temp_c if latest_ambient else None,
+                        "rh_pct": latest_ambient.rh_pct if latest_ambient else None,
+                        "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else None,
                         "ts": latest_ambient.ts.isoformat() if latest_ambient else None,
                     },
                     "batches": batches_summary,

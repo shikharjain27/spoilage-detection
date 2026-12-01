@@ -82,8 +82,11 @@ class VisionAssessment(Base):
     ts = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     image_path = Column(String(256), nullable=False)
     ripeness_stage = Column(Float, nullable=False)  # Continuous stage (1.0 to 7.0)
+    ripeness_stage_raw = Column(Float, nullable=True)  # Unsmoothed stage before temporal EMA
     confidence = Column(Float, default=1.0, nullable=False)
     brown_spot_ratio = Column(Float, default=0.0, nullable=True)
+    model_version = Column(String(64), nullable=True)
+    inference_source = Column(String(32), nullable=True)
 
     batch = relationship("Batch", back_populates="vision_assessments")
 
@@ -99,7 +102,7 @@ class Prediction(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     batch_id = Column(String(32), ForeignKey("batches.id", ondelete="CASCADE"), nullable=False, index=True)
     ts = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
-    predicted_rsl_days = Column(Float, nullable=False)
+    predicted_rsl_days = Column(Float, nullable=True)
     urgency_rank = Column(Integer, nullable=False)  # 1 = Most urgent
     recommendation_code = Column(String(32), nullable=False)  # SELL_NOW, DISCOUNT, NORMAL, HOLD
     recommendation_text = Column(Text, nullable=False)
@@ -111,6 +114,17 @@ class Prediction(Base):
     __table_args__ = (
         Index("idx_pred_batch_ts", "batch_id", "ts"),
     )
+
+
+class GasBaselineState(Base):
+    """Persisted shared ambient gas-sensor baseline (BME680 Rs/R0 reference)."""
+    __tablename__ = "gas_baseline_state"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    baseline_ohm = Column(Float, nullable=True)
+    baseline_source = Column(String(64), default="burnin_fallback_uncalibrated", nullable=False)
+    reset_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 
 class NotificationLog(Base):

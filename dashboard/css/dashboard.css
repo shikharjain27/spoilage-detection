@@ -346,6 +346,18 @@ body.dashboard-body {
 .status-sell_today { color: var(--sell-today); }
 .status-sell_soon { color: var(--sell-soon); }
 .status-fine { color: var(--fine); }
+.status-waiting { color: var(--muted); }
+
+.data-note {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--amber-text);
+  background: var(--amber-bg);
+  padding: 2px 8px;
+  border-radius: 2em;
+  margin-left: 6px;
+}
 
 /* Storage Room Strip */
 .room-strip {
