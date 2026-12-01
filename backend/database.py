@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 # Default SQLite database path
@@ -28,6 +28,50 @@ def get_db():
         db.close()
 
 
+def _migrate_predictions_nullable_rsl(engine_to_use) -> None:
+    """Allow NULL predicted_rsl_days in existing SQLite predictions tables."""
+    if not str(engine_to_use.url).startswith("sqlite"):
+        return
+    with engine_to_use.begin() as conn:
+        cols = conn.execute(text("PRAGMA table_info(predictions)")).fetchall()
+        # column tuple: (cid, name, type, notnull, dflt_value, pk)
+        rsl_col = next((c for c in cols if c[1] == "predicted_rsl_days"), None)
+        if rsl_col and rsl_col[3] == 1:
+            conn.execute(text(
+                """
+                CREATE TABLE predictions_new (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    batch_id VARCHAR(32) NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+                    ts DATETIME NOT NULL,
+                    predicted_rsl_days FLOAT,
+                    urgency_rank INTEGER NOT NULL,
+                    recommendation_code VARCHAR(32) NOT NULL,
+                    recommendation_text TEXT NOT NULL,
+                    primary_driver VARCHAR(128),
+                    factor_breakdown_json TEXT
+                )
+                """
+            ))
+            conn.execute(text(
+                """
+                INSERT INTO predictions_new (
+                    id, batch_id, ts, predicted_rsl_days, urgency_rank,
+                    recommendation_code, recommendation_text, primary_driver, factor_breakdown_json
+                )
+                SELECT
+                    id, batch_id, ts, predicted_rsl_days, urgency_rank,
+                    recommendation_code, recommendation_text, primary_driver, factor_breakdown_json
+                FROM predictions
+                """
+            ))
+            conn.execute(text("DROP TABLE predictions"))
+            conn.execute(text("ALTER TABLE predictions_new RENAME TO predictions"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_predictions_batch_id ON predictions (batch_id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_predictions_ts ON predictions (ts)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_pred_batch_ts ON predictions (batch_id, ts)"))
+
+
 def init_db(engine_to_use=engine):
-    """Create all tables in the database if they do not exist."""
+    """Create all tables in the database if they do not exist and apply lightweight migrations."""
     Base.metadata.create_all(bind=engine_to_use)
+    _migrate_predictions_nullable_rsl(engine_to_use)

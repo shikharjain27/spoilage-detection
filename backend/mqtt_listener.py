@@ -132,7 +132,16 @@ class MQTTIngestionWorker:
                 telemetry = schemas.AmbientTelemetry(**clean_payload)
                 crud.log_ambient_telemetry(db, telemetry)
 
-                self._evaluate_all_batches(db, telemetry.temp_c, telemetry.rh_pct, telemetry.gas_res_ohm)
+                data_src = telemetry.source or enforced_source or "live"
+                ref_time = telemetry.ts if data_src in ("simulated", "recorded") else None
+                self._evaluate_all_batches(
+                    db,
+                    telemetry.temp_c,
+                    telemetry.rh_pct,
+                    telemetry.gas_res_ohm,
+                    reference_time=ref_time,
+                    data_source=data_src,
+                )
 
                 if self.broadcast_callback:
                     self.broadcast_callback("ambient_telemetry", telemetry.model_dump(mode="json"))
@@ -147,11 +156,24 @@ class MQTTIngestionWorker:
                 crud.log_weight_reading(db, weight)
 
                 latest_ambient = crud.get_latest_ambient(db)
-                temp_c = latest_ambient.temp_c if latest_ambient else 25.0
-                rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
-                gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+                temp_c = latest_ambient.temp_c if latest_ambient else None
+                rh_pct = latest_ambient.rh_pct if latest_ambient else None
+                gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
+                data_src = (
+                    (latest_ambient.source if latest_ambient and latest_ambient.source else None)
+                    or (batch.source_type if batch else "live")
+                )
+                ref_time = weight.ts if data_src in ("simulated", "recorded") else None
 
-                self._evaluate_single_batch(db, weight.batch_id, temp_c, rh_pct, gas_res)
+                self._evaluate_single_batch(
+                    db,
+                    weight.batch_id,
+                    temp_c,
+                    rh_pct,
+                    gas_res,
+                    reference_time=ref_time,
+                    data_source=data_src,
+                )
 
                 if self.broadcast_callback:
                     self.broadcast_callback("batch_weight", weight.model_dump(mode="json"))
@@ -160,15 +182,26 @@ class MQTTIngestionWorker:
         finally:
             db.close()
 
-    def _evaluate_all_batches(self, db, temp_c: float, rh_pct: float, gas_res: float):
-        """Recalculate predictions for all active batches."""
+    def _evaluate_all_batches(
+        self,
+        db,
+        temp_c: Optional[float],
+        rh_pct: Optional[float],
+        gas_res: Optional[float],
+        reference_time: Optional[datetime] = None,
+        data_source: str = "live",
+    ):
+        """Recalculate predictions for all active batches without fabricating missing signals."""
         batches = crud.get_all_batches(db, status="active")
+        latest_ambient = crud.get_latest_ambient(db)
+        gas_baseline = crud.get_ambient_gas_baseline(db)
         fusion_results: List[fusion.FusionResult] = []
 
         for b in batches:
             latest_vision = crud.get_latest_vision(db, b.id)
-            stage = latest_vision.ripeness_stage if latest_vision else 2.5
+            stage = latest_vision.ripeness_stage if latest_vision else None
             daily_loss = crud.calculate_weight_loss_rate(db, b.id, hours=48.0)
+            batch_source = "recorded" if b.source_type == "recorded" else data_source
 
             res = fusion.predict_batch_shelf_life(
                 batch_id=b.id,
@@ -177,12 +210,17 @@ class MQTTIngestionWorker:
                 rh_pct=rh_pct,
                 gas_res_ohm=gas_res,
                 daily_weight_loss_pct=daily_loss,
+                r_baseline_ohm=gas_baseline["baseline_ohm"],
+                last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+                last_vision_time=latest_vision.ts if latest_vision else None,
+                reference_time=reference_time,
+                data_source=batch_source,
             )
             fusion_results.append(res)
 
         ranked = fusion.rank_batches(fusion_results)
 
-        now = datetime.now(timezone.utc)
+        now = reference_time or datetime.now(timezone.utc)
         for r in ranked:
             crud.save_prediction(
                 db=db,
@@ -201,6 +239,22 @@ class MQTTIngestionWorker:
         if self.broadcast_callback:
             self.broadcast_callback("leaderboard_update", [r.model_dump() for r in ranked])
 
-    def _evaluate_single_batch(self, db, batch_id: str, temp_c: float, rh_pct: float, gas_res: float):
+    def _evaluate_single_batch(
+        self,
+        db,
+        batch_id: str,
+        temp_c: Optional[float],
+        rh_pct: Optional[float],
+        gas_res: Optional[float],
+        reference_time: Optional[datetime] = None,
+        data_source: str = "live",
+    ):
         """Recalculate predictions for a single batch."""
-        self._evaluate_all_batches(db, temp_c, rh_pct, gas_res)
+        self._evaluate_all_batches(
+            db,
+            temp_c,
+            rh_pct,
+            gas_res,
+            reference_time=reference_time,
+            data_source=data_source,
+        )

@@ -6,7 +6,8 @@ import json
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func
 
-from backend import models, schemas
+from backend import models, schemas, fusion
+from backend.config import settings
 
 
 def create_batch(
@@ -123,8 +124,11 @@ def get_latest_weight(db: Session, batch_id: str) -> Optional[models.WeightReadi
     )
 
 
-def calculate_weight_loss_rate(db: Session, batch_id: str, hours: float = 24.0) -> float:
-    """Calculate the weight loss rate (% per day) over the specified time window."""
+def calculate_weight_loss_rate(db: Session, batch_id: str, hours: float = 24.0) -> Optional[float]:
+    """Calculate the weight loss rate (% per day) over available weight readings.
+
+    Returns None when fewer than 2 weight readings exist (never fabricates 0.0).
+    """
     readings = (
         db.query(models.WeightReading)
         .filter(models.WeightReading.batch_id == batch_id)
@@ -132,17 +136,84 @@ def calculate_weight_loss_rate(db: Session, batch_id: str, hours: float = 24.0) 
         .all()
     )
     if len(readings) < 2:
-        return 0.0
+        return None
 
     first = readings[0]
     last = readings[-1]
     time_delta_hours = (last.ts - first.ts).total_seconds() / 3600.0
     if time_delta_hours <= 0:
-        return 0.0
+        return None
 
     pct_loss_diff = last.weight_loss_pct - first.weight_loss_pct
     daily_rate = (pct_loss_diff / time_delta_hours) * 24.0
     return max(0.0, round(daily_rate, 2))
+
+
+def get_ambient_gas_baseline(db: Session) -> dict:
+    """Compute/retrieve robust shared ambient gas baseline after heater burn-in."""
+    state = (
+        db.query(models.GasBaselineState)
+        .order_by(desc(models.GasBaselineState.id))
+        .first()
+    )
+
+    query = db.query(models.AmbientTelemetry)
+    if state is not None and state.reset_at is not None:
+        query = query.filter(models.AmbientTelemetry.ts >= state.reset_at)
+    readings = query.order_by(models.AmbientTelemetry.ts).all()
+
+    manual_val = (
+        state.baseline_ohm
+        if state is not None and state.baseline_source == "manual_override"
+        else None
+    )
+    baseline_ohm, baseline_source = fusion.compute_dynamic_gas_baseline(
+        [r.gas_res_ohm for r in readings],
+        fallback_ohm=settings.GAS_FALLBACK_BASELINE_OHM,
+        manual_baseline_ohm=manual_val,
+    )
+
+    if state is None:
+        state = models.GasBaselineState(
+            baseline_ohm=baseline_ohm,
+            baseline_source=baseline_source,
+        )
+        db.add(state)
+    elif state.baseline_source != "manual_override":
+        state.baseline_ohm = baseline_ohm
+        state.baseline_source = baseline_source
+        state.updated_at = models.utc_now()
+    db.commit()
+
+    return {
+        "baseline_ohm": baseline_ohm,
+        "baseline_source": baseline_source,
+        "reset_at": state.reset_at.isoformat() if state.reset_at else None,
+        "sample_count": len(readings),
+    }
+
+
+def reset_ambient_gas_baseline(db: Session, baseline_ohm: Optional[float] = None) -> dict:
+    """Reset the shared ambient gas baseline tracking window for a new run."""
+    now = models.utc_now()
+    source = "manual_override" if (baseline_ohm is not None and baseline_ohm > 0) else "burnin_fallback_uncalibrated"
+    val = round(float(baseline_ohm), 1) if (baseline_ohm is not None and baseline_ohm > 0) else settings.GAS_FALLBACK_BASELINE_OHM
+
+    state = models.GasBaselineState(
+        baseline_ohm=val,
+        baseline_source=source,
+        reset_at=now,
+        updated_at=now,
+    )
+    db.add(state)
+    db.commit()
+    db.refresh(state)
+    return {
+        "baseline_ohm": state.baseline_ohm,
+        "baseline_source": state.baseline_source,
+        "reset_at": state.reset_at.isoformat(),
+        "sample_count": 0,
+    }
 
 
 def log_vision_assessment(
@@ -183,7 +254,7 @@ def save_prediction(
     db: Session,
     batch_id: str,
     ts: datetime,
-    predicted_rsl_days: float,
+    predicted_rsl_days: Optional[float],
     urgency_rank: int,
     recommendation_code: str,
     recommendation_text: str,

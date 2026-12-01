@@ -200,10 +200,23 @@ def get_system_status(db: Session = Depends(get_db)):
 
 # --- Batch Management Endpoints ---
 
+def _resolve_clock_for_batch(
+    batch_source_type: str,
+    latest_ambient: Optional[models.AmbientTelemetry],
+) -> tuple[str, Optional[datetime]]:
+    """Return (data_source, reference_time) using the data source's own clock."""
+    if batch_source_type == "recorded" or (latest_ambient and latest_ambient.source == "recorded"):
+        return "recorded", None
+    if batch_source_type == "simulated" or (latest_ambient and latest_ambient.source == "simulated"):
+        return "simulated", sensor_sim.simulated_time
+    return "live", datetime.now(timezone.utc)
+
+
 @app.get("/api/batches")
 def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
     """List batches along with their latest weight, vision stage, and Sell-First prediction."""
     batches = crud.get_all_batches(db, status=status)
+    latest_ambient = crud.get_latest_ambient(db)
     results = []
 
     for b in batches:
@@ -226,6 +239,25 @@ def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
             except Exception:
                 pass
 
+        has_vision = latest_vision is not None
+        has_telemetry = latest_ambient is not None
+        if has_vision and has_telemetry:
+            completeness = "COMPLETE"
+        elif (not has_vision) and (has_telemetry or loss_rate is not None):
+            completeness = "INCOMPLETE_VISION_PENDING"
+        elif has_vision and (not has_telemetry):
+            completeness = "INCOMPLETE_TELEMETRY_MISSING"
+        else:
+            completeness = "NO_DATA_AVAILABLE"
+
+        data_source, ref_time = _resolve_clock_for_batch(b.source_type, latest_ambient)
+        staleness = fusion.evaluate_staleness(
+            last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+            last_vision_time=latest_vision.ts if latest_vision else None,
+            reference_time=ref_time,
+            data_source=data_source,
+        )
+
         results.append({
             "id": b.id,
             "name": b.name,
@@ -235,17 +267,25 @@ def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
             "daily_loss_rate_pct": loss_rate,
             "source_type": b.source_type,
             "status": b.status,
-            "ripeness_stage": latest_vision.ripeness_stage if latest_vision else 2.0,
-            "predicted_rsl_days": latest_pred.predicted_rsl_days if latest_pred else 5.0,
+            "ripeness_stage": latest_vision.ripeness_stage if latest_vision else None,
+            "predicted_rsl_days": latest_pred.predicted_rsl_days if latest_pred else None,
             "urgency_rank": latest_pred.urgency_rank if latest_pred else 99,
             "recommendation_code": latest_pred.recommendation_code if latest_pred else "HOLD",
-            "recommendation_text": latest_pred.recommendation_text if latest_pred else "Monitoring initialized.",
-            "primary_driver": latest_pred.primary_driver if latest_pred else "Baseline",
+            "recommendation_text": latest_pred.recommendation_text if latest_pred else "Waiting for data.",
+            "primary_driver": latest_pred.primary_driver if latest_pred else "Waiting for data",
+            "assessment_completeness": factor_breakdown.get("assessment_completeness", completeness),
+            "telemetry_is_stale": staleness["telemetry_is_stale"],
+            "vision_is_stale": staleness["vision_is_stale"],
+            "is_stale": staleness["is_stale"],
             "factor_breakdown": factor_breakdown,
         })
 
-    # Sort results by urgency_rank ascending
-    results.sort(key=lambda x: x["urgency_rank"])
+    # Sort results by predicted_rsl_days ascending (nulls last), then urgency_rank
+    results.sort(key=lambda x: (
+        x["predicted_rsl_days"] is None,
+        x["predicted_rsl_days"] if x["predicted_rsl_days"] is not None else float("inf"),
+        x["urgency_rank"],
+    ))
     return results
 
 
@@ -438,11 +478,12 @@ async def upload_composite_frame(
         if "REF" in crops:
             gains = lighting_normalizer.compute_gains(crops["REF"])
 
-        # Fetch latest ambient parameters
+        # Fetch latest ambient parameters (never fabricate defaults when missing)
         latest_ambient = crud.get_latest_ambient(db)
-        temp_c = latest_ambient.temp_c if latest_ambient else 25.0
-        rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
-        gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+        temp_c = latest_ambient.temp_c if latest_ambient else None
+        rh_pct = latest_ambient.rh_pct if latest_ambient else None
+        gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
+        gas_baseline = crud.get_ambient_gas_baseline(db)
 
         # 2. Process each batch crop
         for batch_id in ["B1", "B2", "B3"]:
@@ -456,11 +497,12 @@ async def upload_composite_frame(
 
                 classification = vision_classifier.classify_image(norm_crop)
                 stage = classification["ripeness_stage"]
+                now_ts = datetime.now(timezone.utc)
 
                 crud.log_vision_assessment(
                     db=db,
                     batch_id=batch_id,
-                    ts=datetime.now(timezone.utc),
+                    ts=now_ts,
                     image_path=str(crop_path),
                     ripeness_stage=stage,
                     confidence=classification["confidence"],
@@ -475,12 +517,16 @@ async def upload_composite_frame(
                     rh_pct=rh_pct,
                     gas_res_ohm=gas_res,
                     daily_weight_loss_pct=loss_rate,
+                    r_baseline_ohm=gas_baseline["baseline_ohm"],
+                    last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+                    last_vision_time=now_ts,
+                    data_source=existing_batch.source_type if existing_batch else "live",
                 )
 
                 crud.save_prediction(
                     db=db,
                     batch_id=batch_id,
-                    ts=datetime.now(timezone.utc),
+                    ts=now_ts,
                     predicted_rsl_days=pred.predicted_rsl_days,
                     urgency_rank=pred.urgency_rank,
                     recommendation_code=pred.recommendation_code,
@@ -494,6 +540,7 @@ async def upload_composite_frame(
                     "predicted_rsl_days": pred.predicted_rsl_days,
                     "stage_label": classification["stage_label"],
                     "brown_spot_ratio": classification["brown_spot_ratio"],
+                    "assessment_completeness": pred.assessment_completeness,
                 }
 
     # Re-rank batches
@@ -547,22 +594,24 @@ async def upload_batch_image(
         brown_spot_ratio = 0.0
 
     # Record vision assessment
+    now_ts = datetime.now(timezone.utc)
     assessment = crud.log_vision_assessment(
         db=db,
         batch_id=batch_id,
-        ts=datetime.now(timezone.utc),
+        ts=now_ts,
         image_path=str(dest_path),
         ripeness_stage=new_stage,
         confidence=confidence,
         brown_spot_ratio=brown_spot_ratio,
     )
 
-    # Recalculate fusion prediction with latest ambient conditions
+    # Recalculate fusion prediction with latest ambient conditions (never fabricate missing signals)
     latest_ambient = crud.get_latest_ambient(db)
-    temp_c = latest_ambient.temp_c if latest_ambient else 25.0
-    rh_pct = latest_ambient.rh_pct if latest_ambient else 75.0
-    gas_res = latest_ambient.gas_res_ohm if latest_ambient else 40000.0
+    temp_c = latest_ambient.temp_c if latest_ambient else None
+    rh_pct = latest_ambient.rh_pct if latest_ambient else None
+    gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
     loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
+    gas_baseline = crud.get_ambient_gas_baseline(db)
 
     pred = fusion.predict_batch_shelf_life(
         batch_id=batch_id,
@@ -571,13 +620,17 @@ async def upload_batch_image(
         rh_pct=rh_pct,
         gas_res_ohm=gas_res,
         daily_weight_loss_pct=loss_rate,
+        r_baseline_ohm=gas_baseline["baseline_ohm"],
+        last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+        last_vision_time=now_ts,
+        data_source=batch.source_type,
     )
 
     # Save prediction
     crud.save_prediction(
         db=db,
         batch_id=batch_id,
-        ts=datetime.now(timezone.utc),
+        ts=now_ts,
         predicted_rsl_days=pred.predicted_rsl_days,
         urgency_rank=pred.urgency_rank,
         recommendation_code=pred.recommendation_code,
@@ -714,8 +767,15 @@ async def step_simulation(db: Session = Depends(get_db)):
             brown_spot_ratio=0.08 if stage >= 5.5 else 0.0,
         )
 
-    # 4. Re-rank all batches
-    mqtt_worker._evaluate_all_batches(db, telemetry.temp_c, telemetry.rh_pct, telemetry.gas_res_ohm)
+    # 4. Re-rank all batches using simulated clock
+    mqtt_worker._evaluate_all_batches(
+        db,
+        telemetry.temp_c,
+        telemetry.rh_pct,
+        telemetry.gas_res_ohm,
+        reference_time=sensor_sim.simulated_time,
+        data_source="simulated",
+    )
 
     # Fetch updated batch states
     batches_summary = list_batches(status="active", db=db)
@@ -766,7 +826,9 @@ def _stage_to_plain_word(stage: float) -> str:
     return "Spoiling"
 
 
-def _rsl_to_status(days_left: float) -> str:
+def _rsl_to_status(days_left: Optional[float]) -> str:
+    if days_left is None:
+        return "waiting"
     if days_left <= 2.0:
         return "sell_today"
     if days_left <= 4.0:
@@ -774,19 +836,9 @@ def _rsl_to_status(days_left: float) -> str:
     return "fine"
 
 
-def _gas_to_air_quality(gas_res_ohm: Optional[float]) -> str:
-    if gas_res_ohm is None:
-        return "Normal"
-    if gas_res_ohm < 22000:
-        return "High"
-    if gas_res_ohm < 34000:
-        return "Rising"
-    return "Normal"
-
-
 @app.get("/api/ranking")
 def get_ranking(status: str = "active", db: Session = Depends(get_db)):
-    """Vendor-facing ordered batch ranking list."""
+    """Vendor-facing ordered batch ranking list (null days_left sorts last)."""
     raw_batches = list_batches(status=status, db=db)
     ranked = []
     for b in raw_batches:
@@ -798,20 +850,27 @@ def get_ranking(status: str = "active", db: Session = Depends(get_db)):
             .all()
         )
         weight_trend = [w.weight_g for w in weights] if weights else [b["initial_weight_g"], b["current_weight_g"]]
-        days_left = round(float(b["predicted_rsl_days"]), 1)
+        days_left = round(float(b["predicted_rsl_days"]), 1) if b["predicted_rsl_days"] is not None else None
+        stage_num = b["ripeness_stage"]
+        stage_label = _stage_to_plain_word(stage_num) if stage_num is not None else "Waiting for data"
+        stage_idx = min(7, max(1, round(stage_num))) if stage_num is not None else 1
         ranked.append({
             "batch_id": b["id"],
             "name": b["name"],
             "days_left": days_left,
             "status": _rsl_to_status(days_left),
-            "stage": _stage_to_plain_word(b["ripeness_stage"]),
-            "photo_url": f"/static/assets/banana_stage_{min(7, max(1, round(b['ripeness_stage'])))}.svg",
+            "stage": stage_label,
+            "photo_url": f"/static/assets/banana_stage_{stage_idx}.svg",
             "weight_trend": weight_trend,
             "current_weight_g": b["current_weight_g"],
             "initial_weight_g": b["initial_weight_g"],
             "batch_status": b["status"],
+            "assessment_completeness": b["assessment_completeness"],
+            "telemetry_is_stale": b["telemetry_is_stale"],
+            "vision_is_stale": b["vision_is_stale"],
+            "is_stale": b["is_stale"],
         })
-    ranked.sort(key=lambda x: x["days_left"])
+    ranked.sort(key=lambda x: (x["days_left"] is None, x["days_left"] if x["days_left"] is not None else float("inf")))
     return ranked
 
 
@@ -844,8 +903,20 @@ def get_batch_detail(batch_id: str, db: Session = Depends(get_db)):
 
     latest_pred = preds[-1] if preds else None
     latest_vision = visions[-1] if visions else None
-    days_left = round(latest_pred.predicted_rsl_days, 1) if latest_pred else 5.0
-    stage_num = latest_vision.ripeness_stage if latest_vision else 2.0
+    latest_ambient = crud.get_latest_ambient(db)
+    days_left = (
+        round(latest_pred.predicted_rsl_days, 1)
+        if (latest_pred and latest_pred.predicted_rsl_days is not None)
+        else None
+    )
+    stage_num = latest_vision.ripeness_stage if latest_vision else None
+    data_source, ref_time = _resolve_clock_for_batch(batch.source_type, latest_ambient)
+    staleness = fusion.evaluate_staleness(
+        last_telemetry_time=latest_ambient.ts if latest_ambient else None,
+        last_vision_time=latest_vision.ts if latest_vision else None,
+        reference_time=ref_time,
+        data_source=data_source,
+    )
 
     return {
         "batch_id": batch.id,
@@ -855,9 +926,12 @@ def get_batch_detail(batch_id: str, db: Session = Depends(get_db)):
         "status": _rsl_to_status(days_left),
         "batch_status": batch.status,
         "days_left": days_left,
-        "stage": _stage_to_plain_word(stage_num),
-        "advice": latest_pred.recommendation_text if latest_pred else "Keep in cool storage.",
+        "stage": _stage_to_plain_word(stage_num) if stage_num is not None else "Waiting for data",
+        "advice": latest_pred.recommendation_text if latest_pred else "Waiting for data.",
         "signals": ["Recent batch photo", "Weight change on tray", "Storage room temperature & air"],
+        "is_stale": staleness["is_stale"],
+        "telemetry_is_stale": staleness["telemetry_is_stale"],
+        "vision_is_stale": staleness["vision_is_stale"],
         "photo_history": [
             {
                 "ts": v.ts.isoformat(),
@@ -898,21 +972,53 @@ def delete_batch(batch_id: str, db: Session = Depends(get_db)):
 
 @app.get("/api/ambient")
 def get_ambient_simple(db: Session = Depends(get_db)):
-    """Shared storage room conditions in plain language."""
+    """Shared storage room conditions using dynamic ambient gas baseline."""
     latest = crud.get_latest_ambient(db)
+    gas_baseline = crud.get_ambient_gas_baseline(db)
     if not latest:
         return {
-            "temp_c": 27.0,
-            "rh_pct": 68.0,
+            "temp_c": None,
+            "rh_pct": None,
             "air_quality": "Normal",
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "baseline_ohm": gas_baseline["baseline_ohm"],
+            "baseline_source": gas_baseline["baseline_source"],
+            "gas_deviation_pct": 0.0,
+            "is_stale": False,
+            "ts": None,
         }
+    gas_info = fusion.classify_gas_status(latest.gas_res_ohm, gas_baseline["baseline_ohm"])
+    data_source, ref_time = _resolve_clock_for_batch(latest.source or "live", latest)
+    staleness = fusion.evaluate_staleness(
+        last_telemetry_time=latest.ts,
+        reference_time=ref_time,
+        data_source=data_source,
+    )
     return {
         "temp_c": round(latest.temp_c, 1),
         "rh_pct": round(latest.rh_pct, 1),
-        "air_quality": _gas_to_air_quality(latest.gas_res_ohm),
+        "air_quality": gas_info["air_quality"],
+        "baseline_ohm": gas_baseline["baseline_ohm"],
+        "baseline_source": gas_baseline["baseline_source"],
+        "gas_deviation_pct": gas_info["deviation_pct"],
+        "is_stale": staleness["telemetry_is_stale"],
         "ts": latest.ts.isoformat(),
     }
+
+
+@app.get("/api/gas-baseline")
+def get_gas_baseline_status(db: Session = Depends(get_db)):
+    """Return current shared ambient gas baseline and source metadata."""
+    return crud.get_ambient_gas_baseline(db)
+
+
+@app.post("/api/gas-baseline/reset")
+def reset_gas_baseline(
+    baseline_ohm: Optional[float] = Query(None, gt=0.0),
+    db: Session = Depends(get_db),
+):
+    """Reset the ambient gas baseline warm-up window for a new monitoring run."""
+    state = crud.reset_ambient_gas_baseline(db, baseline_ohm=baseline_ohm)
+    return {"status": "success", **state}
 
 
 @app.get("/api/alerts")
@@ -985,9 +1091,9 @@ async def websocket_live_feed(websocket: WebSocket):
                 "event": "initial_state",
                 "data": {
                     "latest_ambient": {
-                        "temp_c": latest_ambient.temp_c if latest_ambient else 25.0,
-                        "rh_pct": latest_ambient.rh_pct if latest_ambient else 70.0,
-                        "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else 42000.0,
+                        "temp_c": latest_ambient.temp_c if latest_ambient else None,
+                        "rh_pct": latest_ambient.rh_pct if latest_ambient else None,
+                        "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else None,
                         "ts": latest_ambient.ts.isoformat() if latest_ambient else None,
                     },
                     "batches": batches_summary,
