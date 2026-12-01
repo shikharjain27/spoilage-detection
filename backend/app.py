@@ -268,6 +268,13 @@ def list_batches(status: Optional[str] = None, db: Session = Depends(get_db)):
             "source_type": b.source_type,
             "status": b.status,
             "ripeness_stage": latest_vision.ripeness_stage if latest_vision else None,
+            "ripeness_stage_raw": (
+                latest_vision.ripeness_stage_raw
+                if (latest_vision and latest_vision.ripeness_stage_raw is not None)
+                else (latest_vision.ripeness_stage if latest_vision else None)
+            ),
+            "model_version": latest_vision.model_version if latest_vision else None,
+            "inference_source": latest_vision.inference_source if latest_vision else None,
             "predicted_rsl_days": latest_pred.predicted_rsl_days if latest_pred else None,
             "urgency_rank": latest_pred.urgency_rank if latest_pred else 99,
             "recommendation_code": latest_pred.recommendation_code if latest_pred else "HOLD",
@@ -507,6 +514,9 @@ async def upload_composite_frame(
                     ripeness_stage=stage,
                     confidence=classification["confidence"],
                     brown_spot_ratio=classification["brown_spot_ratio"],
+                    ripeness_stage_raw=stage,
+                    model_version=classification.get("model_version"),
+                    inference_source=classification.get("inference_source"),
                 )
 
                 loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
@@ -541,6 +551,12 @@ async def upload_composite_frame(
                     "stage_label": classification["stage_label"],
                     "brown_spot_ratio": classification["brown_spot_ratio"],
                     "assessment_completeness": pred.assessment_completeness,
+                    "model_version": classification.get("model_version"),
+                    "inference_source": classification.get("inference_source"),
+                    "confidence_label": classification.get("confidence_label"),
+                    "is_mock_inference": classification.get("is_mock_inference", False),
+                    "top_class_prob": classification.get("top_class_prob"),
+                    "stage_uncertainty": classification.get("stage_uncertainty"),
                 }
 
     # Re-rank batches
@@ -587,11 +603,23 @@ async def upload_batch_image(
             new_stage = classification["ripeness_stage"]
             confidence = classification["confidence"]
             brown_spot_ratio = classification["brown_spot_ratio"]
+            model_version = classification.get("model_version")
+            inference_source = classification.get("inference_source")
+            confidence_label = classification.get("confidence_label")
+            is_mock_inference = classification.get("is_mock_inference", False)
+            top_class_prob = classification.get("top_class_prob")
+            stage_uncertainty = classification.get("stage_uncertainty")
     except Exception as e:
         logger.warning("Error during image classification (%s), falling back to baseline.", e)
         new_stage = 3.0
         confidence = 0.70
         brown_spot_ratio = 0.0
+        model_version = "error-fallback"
+        inference_source = "heuristic_fallback"
+        confidence_label = "error_fallback"
+        is_mock_inference = True
+        top_class_prob = None
+        stage_uncertainty = None
 
     # Record vision assessment
     now_ts = datetime.now(timezone.utc)
@@ -603,6 +631,9 @@ async def upload_batch_image(
         ripeness_stage=new_stage,
         confidence=confidence,
         brown_spot_ratio=brown_spot_ratio,
+        ripeness_stage_raw=new_stage,
+        model_version=model_version,
+        inference_source=inference_source,
     )
 
     # Recalculate fusion prediction with latest ambient conditions (never fabricate missing signals)
@@ -655,6 +686,12 @@ async def upload_batch_image(
         "ripeness_stage": new_stage,
         "predicted_rsl_days": pred.predicted_rsl_days,
         "recommendation": pred.recommendation_text,
+        "model_version": model_version,
+        "inference_source": inference_source,
+        "confidence_label": confidence_label,
+        "is_mock_inference": is_mock_inference,
+        "top_class_prob": top_class_prob,
+        "stage_uncertainty": stage_uncertainty,
     }
 
 

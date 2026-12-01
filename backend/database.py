@@ -71,7 +71,22 @@ def _migrate_predictions_nullable_rsl(engine_to_use) -> None:
             conn.execute(text("CREATE INDEX IF NOT EXISTS idx_pred_batch_ts ON predictions (batch_id, ts)"))
 
 
+def _migrate_vision_assessment_columns(engine_to_use) -> None:
+    """Add additive vision provenance/raw-stage columns to existing SQLite databases."""
+    if not str(engine_to_use.url).startswith("sqlite"):
+        return
+    with engine_to_use.begin() as conn:
+        cols = {c[1] for c in conn.execute(text("PRAGMA table_info(vision_assessments)")).fetchall()}
+        if "ripeness_stage_raw" not in cols:
+            conn.execute(text("ALTER TABLE vision_assessments ADD COLUMN ripeness_stage_raw FLOAT"))
+        if "model_version" not in cols:
+            conn.execute(text("ALTER TABLE vision_assessments ADD COLUMN model_version VARCHAR(64)"))
+        if "inference_source" not in cols:
+            conn.execute(text("ALTER TABLE vision_assessments ADD COLUMN inference_source VARCHAR(32)"))
+
+
 def init_db(engine_to_use=engine):
     """Create all tables in the database if they do not exist and apply lightweight migrations."""
     Base.metadata.create_all(bind=engine_to_use)
     _migrate_predictions_nullable_rsl(engine_to_use)
+    _migrate_vision_assessment_columns(engine_to_use)

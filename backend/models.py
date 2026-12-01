@@ -82,8 +82,11 @@ class VisionAssessment(Base):
     ts = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     image_path = Column(String(256), nullable=False)
     ripeness_stage = Column(Float, nullable=False)  # Continuous stage (1.0 to 7.0)
+    ripeness_stage_raw = Column(Float, nullable=True)  # Unsmoothed stage before temporal EMA
     confidence = Column(Float, default=1.0, nullable=False)
     brown_spot_ratio = Column(Float, default=0.0, nullable=True)
+    model_version = Column(String(64), nullable=True)
+    inference_source = Column(String(32), nullable=True)
 
     batch = relationship("Batch", back_populates="vision_assessments")
 

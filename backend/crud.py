@@ -224,6 +224,9 @@ def log_vision_assessment(
     ripeness_stage: float,
     confidence: float = 1.0,
     brown_spot_ratio: float = 0.0,
+    ripeness_stage_raw: Optional[float] = None,
+    model_version: Optional[str] = None,
+    inference_source: Optional[str] = None,
 ) -> models.VisionAssessment:
     """Record a camera ripeness assessment."""
     record = models.VisionAssessment(
@@ -231,8 +234,11 @@ def log_vision_assessment(
         ts=ts,
         image_path=image_path,
         ripeness_stage=ripeness_stage,
+        ripeness_stage_raw=ripeness_stage_raw if ripeness_stage_raw is not None else ripeness_stage,
         confidence=confidence,
         brown_spot_ratio=brown_spot_ratio,
+        model_version=model_version,
+        inference_source=inference_source,
     )
     db.add(record)
     db.commit()
