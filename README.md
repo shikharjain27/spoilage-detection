@@ -5,11 +5,11 @@ A smart agriculture IoT & vision edge prototype that monitors stored banana batc
 ---
 
 ## System Architecture Highlights
-- **Edge Node:** Single ESP32-CAM monitoring ambient temperature, relative humidity, and gas resistance (BME680), coupled with per-batch load cells (HX711) and a wide-angle overhead camera.
-- **Server:** Centralized laptop running FastAPI, Mosquitto MQTT broker, SQLite database, MobileNet ripeness classifier, and mathematical shelf-life fusion heuristic.
+- **Edge Node (Finalized Single-Node Build, < ₹3,000):** Single `ESP32-CAM` monitoring ambient temperature, relative humidity, and gas resistance (`BME680`, I2C `GPIO 13/14`), paired with **1× 5 kg load cell + HX711** (`GPIO 16/12`) and an overhead camera, streaming over **USB Serial** (`esp32cam_usb_serial` + `tools/serial_bridge.py`). *(Optional 3-batch Wi-Fi/MQTT `esp32cam` firmware is retained for multi-tray deployments.)*
+- **Server:** Centralized laptop running FastAPI, SQLite (+ Mosquitto MQTT for Wi-Fi deployments), Random Forest ripeness classifier, and mathematical shelf-life fusion heuristic.
 - **Dual-Track Exhibition Mode:**
-  1. **Recorded Field Run:** Multi-day historical run on real banana batches for proof of hardware operation.
-  2. **Interactive Simulation Mode:** Digital twin allowing live adjustment of temperature, humidity, and time scrubbing to demo on-demand re-ranking to judges.
+  1. **Live Hardware Tester (`/demo/hardware`):** Real-time single-batch hardware bench testing over USB Serial (or virtual CLI/UI fallback).
+  2. **Accelerated Multi-Batch Simulation (`/demo/sim`):** Digital twin replaying multi-day banana datasets across multiple batches (`B1–B3`) with live temperature/humidity/time controls to demo Sell-First re-ranking.
 
 ---
 

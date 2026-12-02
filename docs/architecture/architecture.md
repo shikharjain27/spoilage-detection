@@ -12,51 +12,46 @@ The system is a hybrid IoT edge and edge-server platform designed to monitor sto
 
 ```mermaid
 flowchart TD
-    subgraph Hardware_Node["Physical Hardware Node (ESP32-CAM)"]
+    subgraph Hardware_Node["Finalized Physical Hardware Node (ESP32-CAM USB Serial)"]
         BME[BME680 - Ambient Temp, RH, Gas]
-        HX1[Load Cell 1 + HX711]
-        HX2[Load Cell 2 + HX711]
-        HX3[Load Cell 3 + HX711]
-        CAM[OV2640 Wide Camera]
+        HX1[1x 5kg Load Cell + HX711]
+        CAM[OV2640 Overhead Camera]
         ESP[ESP32-CAM MCU]
 
         BME -->|I2C: GPIO 13, 14| ESP
-        HX1 -->|Data: GPIO 16, Clock: GPIO 12| ESP
-        HX2 -->|Data: GPIO 1, Clock: GPIO 12| ESP
-        HX3 -->|Data: GPIO 3, Clock: GPIO 12| ESP
+        HX1 -->|DT: GPIO 16, SCK: GPIO 12| ESP
         CAM -->|DVP Bus| ESP
     end
 
-    subgraph Simulation_Engine["Simulation Engine (Digital Twin)"]
-        SimTelemetry[Parametric Telemetry Generator]
-        SimReplay[Dataset Image Replay Engine]
+    subgraph Simulation_Engine["Multi-Batch Simulation & Replay (/demo/sim)"]
+        SimReplay[Multi-Batch Dataset Replay B1-B3]
     end
 
     subgraph Transport_Layer["Transport Layer"]
-        Mosquitto["MQTT Broker (Mosquitto :1883)"]
-        HTTPUpload["FastAPI HTTP /upload Endpoint"]
+        SerialBridge["USB Serial Bridge (tools/serial_bridge.py)"]
+        Mosquitto["Optional Wi-Fi MQTT Broker (Mosquitto :1883)"]
+        HTTPUpload["FastAPI HTTP /api/demo/hardware & /upload"]
     end
 
     subgraph Server_Backend["Server Backend (Laptop)"]
         MQTTSub[MQTT Background Ingestion Worker]
-        SQLite[(SQLite Database)]
-        ImageCropper[Multi-Batch ROI Cropper]
-        VisionModel[MobileNet Ripeness Classifier]
+        SQLite[(SQLite Databases)]
+        ImageCropper[Optional Multi-Batch ROI Cropper]
+        VisionModel[RF / HSV Ripeness Classifier]
         FusionEngine[Shelf-Life Fusion Heuristic]
         RankingAdvisor[Sell-First Priority & Recommendation Engine]
         API[FastAPI REST & WebSocket Server]
     end
 
     subgraph Presentation_Layer["User Interface"]
-        LiveDash["Recorded Field Run Dashboard"]
-        SimDash["Interactive Simulation Dashboard (Sliders & Scrubbing)"]
+        HwDash["Live Hardware Tester (/demo/hardware)"]
+        SimDash["Accelerated Multi-Batch Simulation (/demo/sim)"]
+        CoreDash["Core Vendor Workspace (/app)"]
     end
 
-    ESP -->|MQTT Telemetry & Weight| Mosquitto
-    ESP -->|HTTP POST Composite Image| HTTPUpload
-    SimTelemetry -->|MQTT Telemetry & Weight| Mosquitto
-    SimReplay -->|HTTP POST Image| HTTPUpload
-
+    ESP -->|UART0 GPIO 1/3 JSON + Base64 JPEG| SerialBridge
+    SerialBridge -->|HTTP POST| HTTPUpload
+    SimReplay -->|Replay Pipeline| API
     Mosquitto --> MQTTSub
     MQTTSub --> SQLite
 
@@ -69,8 +64,9 @@ flowchart TD
     RankingAdvisor --> SQLite
 
     SQLite --> API
-    API --> LiveDash
+    API --> HwDash
     API --> SimDash
+    API --> CoreDash
 ```
 
 ---
@@ -79,21 +75,21 @@ flowchart TD
 
 The ESP32-CAM (AI-Thinker module) has extreme pin constraints because the OV2640 camera and micro-SD card consume almost all GPIOs. The following wiring design resolves these pin conflicts cleanly:
 
-### 2.1 Pin Assignment Table
+### 2.1 Pin Assignment Table (Finalized Single-Batch USB Serial Rig — `esp32cam_usb_serial`)
 
 | Pin | Function | Connected Component | Notes |
 |---|---|---|---|
-| **GPIO 14** | I2C SCL | BME680 SCL | Pull-up resistor (4.7k$\Omega$) to 3.3V |
-| **GPIO 13** | I2C SDA | BME680 SDA | Pull-up resistor (4.7k$\Omega$) to 3.3V |
-| **GPIO 12** | Shared Clock (SCK) | HX711 #1, #2, #3 SCK | Shared SCK clock line drives all HX711s in sync |
+| **GPIO 14** | I2C SCL | BME680 SCL | Pull-up resistor (4.7 kΩ) to 3.3V if breakout lacks onboard pull-up |
+| **GPIO 13** | I2C SDA | BME680 SDA | Pull-up resistor (4.7 kΩ) to 3.3V if breakout lacks onboard pull-up |
+| **GPIO 12** | Clock (SCK) | HX711 #1 SCK | Drives the single-batch load cell amplifier |
 | **GPIO 16** | Data (DOUT) | HX711 #1 DOUT (Batch 1) | Free GPIO on ESP32-CAM |
-| **GPIO 1 (U0TXD)** | Data (DOUT) | HX711 #2 DOUT (Batch 2) | Configured as input after boot/flashing |
-| **GPIO 3 (U0RXD)** | Data (DOUT) | HX711 #3 DOUT (Batch 3) | Configured as input after boot/flashing |
-| **GPIO 4** | Onboard Flash / Ring | Transistor switch for LED Ring | Optional; can also run LED ring on constant 5V |
-| **5V / GND** | Power | Power Rail | Supply via external regulated 5V 2A power adapter |
+| **GPIO 1 (U0TXD)** | UART0 TX | USB-to-TTL RXD | Reserved for USB Serial JSON + Base64 JPEG streaming |
+| **GPIO 3 (U0RXD)** | UART0 RX | USB-to-TTL TXD | Reserved for USB Serial (`CAPTURE` commands + flashing) |
+| **GPIO 4** | Onboard Flash | Built-in LED (optional) | Can leave off and use a reused household desk lamp |
+| **5V / GND** | Power | Power Rail | Powered via laptop USB through the USB-to-TTL adapter (or 5V adapter) |
 
-> [!IMPORTANT]
-> **Flashing vs. Runtime Mode**: Because GPIO 1 and 3 are serial TX/RX, disconnect HX711 #2 and #3 data lines while uploading code via the FTDI/USB-to-UART adapter. Once firmware is flashed, reconnect them for normal runtime.
+> [!NOTE]
+> **Optional Legacy 3-Batch Wi-Fi Mode (`esp32cam` env):** If scaled to 3 physical load cells over Wi-Fi/MQTT, `HX711 #2 (B2)` and `HX711 #3 (B3)` attach to `GPIO 1` and `GPIO 3` (sharing `SCK` on `GPIO 12`) and must be unplugged while flashing via FTDI. The finalized single-node rig keeps `GPIO 1`/`3` strictly on USB Serial.
 
 ---
 

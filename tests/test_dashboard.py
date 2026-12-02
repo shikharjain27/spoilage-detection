@@ -1,4 +1,4 @@
-"""Unit tests for SELL-FIRST Landing Page (/), Vendor Dashboard (/app.html), and Simulation Lab (/demo)."""
+"""Unit tests for SELL-FIRST Landing Page (/), Core Dashboard (/app.html), and Demonstration Suite (/demo/hardware, /demo/sim)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +12,7 @@ def client():
 
 
 def test_serve_cinematic_landing_page(client):
-    """Verify / serves the cinematic SELL-FIRST landing page per design-spec.md."""
+    """Verify / serves the cinematic SELL-FIRST landing page with clean suite links."""
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
@@ -25,53 +25,72 @@ def test_serve_cinematic_landing_page(client):
     assert 'id="hero-wheel"' in html
     assert 'id="banana-canvas"' in html
     assert 'id="story"' in html
-    assert 'href="/app.html"' in html
-    assert 'href="/app.html#/sim"' in html
+    assert 'href="/login"' in html
+    assert 'href="/demo/hardware"' in html
+    assert 'href="/demo/sim"' in html
+    assert "/app.html#/sim" not in html
 
 
 def test_serve_vendor_dashboard_app(client):
-    """Verify /app.html serves the calm vendor dashboard."""
-    response = client.get("/app.html")
-    assert response.status_code == 200
-    assert "text/html" in response.headers["content-type"]
-    html = response.text
+    """Verify /login and /app serve the Core Product portal without mockData.js."""
+    login_res = client.get("/login")
+    assert login_res.status_code == 200
+    assert "CORE PRODUCT" in login_res.text
 
-    assert "SELL-FIRST" in html
-    assert "dashboard-body" in html
-    assert "lang-toggle" in html
-    assert "source-badge" in html
-    assert "last-updated-text" in html
-    assert 'data-route="/"' in html
-    assert 'data-route="/batches"' in html
-    assert 'data-route="/alerts"' in html
-    assert 'id="nav-sim-item"' in html
+    for path in ("/app", "/app.html"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "text/html" in response.headers["content-type"]
+        html = response.text
+
+        assert "SELL-FIRST" in html
+        assert "dashboard-body" in html
+        assert "mockData.js" not in html
+        assert 'data-route="/settings"' in html
 
 
-def test_demo_redirect_to_simulation_lab(client):
-    """Verify /demo redirects to /app.html#/sim."""
-    response = client.get("/demo", follow_redirects=False)
-    assert response.status_code in (302, 307)
-    assert response.headers["location"] == "/app.html#/sim"
+def test_serve_demo_suite_pages_and_redirect(client):
+    """Verify /demo redirects to /demo/sim and both Section A & B HTML views serve cleanly."""
+    redir = client.get("/demo", follow_redirects=False)
+    assert redir.status_code in (302, 307)
+    assert redir.headers["location"] == "/demo/sim"
+
+    hw_res = client.get("/demo/hardware")
+    assert hw_res.status_code == 200
+    assert "DEMO · LIVE HARDWARE TESTER" in hw_res.text
+    assert "/static/js/demo_hardware.js" in hw_res.text
+
+    sim_res = client.get("/demo/sim")
+    assert sim_res.status_code == 200
+    assert "DEMO · ACCELERATED SIMULATION" in sim_res.text
+    assert "/static/js/demo_sim.js" in sim_res.text
 
 
 def test_serve_design_spec_assets(client):
-    """Verify all shared, landing, dashboard, and SVG assets load cleanly."""
+    """Verify shared, landing, and demo suite assets load cleanly and mockData.js is gone."""
     assets = [
         "/shared/tokens.css",
+        "/shared/theme.css",
         "/shared/motion.js",
         "/shared/banana3d.js",
         "/landing/landing.css",
         "/landing/landing.js",
         "/static/css/dashboard.css",
+        "/static/css/demo_suite.css",
         "/static/js/app.js",
+        "/static/js/login.js",
         "/static/js/i18n.js",
-        "/static/js/mockData.js",
         "/static/js/api.js",
+        "/static/js/demo_hardware.js",
+        "/static/js/demo_sim.js",
         "/assets/banana_stage_2.svg",
     ]
     for path in assets:
         res = client.get(path)
         assert res.status_code == 200, f"Failed to load {path}"
+
+    assert client.get("/static/js/mockData.js").status_code == 404
+    assert "MOCK_STORE" not in client.get("/static/js/api.js").text
 
 
 def test_vendor_product_api_endpoints(client):
@@ -80,4 +99,3 @@ def test_vendor_product_api_endpoints(client):
     assert "air_quality" in client.get("/api/ambient").json()
     assert "mode" in client.get("/api/meta").json()
     assert isinstance(client.get("/api/alerts").json(), list)
-    assert client.post("/api/sim/control", json={"temp_c": 30, "rh_pct": 75, "speed": 10}).status_code == 200

@@ -85,8 +85,22 @@ def _migrate_vision_assessment_columns(engine_to_use) -> None:
             conn.execute(text("ALTER TABLE vision_assessments ADD COLUMN inference_source VARCHAR(32)"))
 
 
+def _migrate_vendor_scoping_columns(engine_to_use) -> None:
+    """Add multi-vendor tenant scoping (`vendor_id`) columns to existing SQLite databases."""
+    if not str(engine_to_use.url).startswith("sqlite"):
+        return
+    with engine_to_use.begin() as conn:
+        for table_name in ("batches", "ambient_telemetry", "gas_baseline_state", "notification_logs"):
+            cols = {c[1] for c in conn.execute(text(f"PRAGMA table_info({table_name})")).fetchall()}
+            if cols and "vendor_id" not in cols:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN vendor_id VARCHAR(36)"))
+
+
 def init_db(engine_to_use=engine):
     """Create all tables in the database if they do not exist and apply lightweight migrations."""
+    import backend.models  # noqa: F401 — ensure ORM tables are registered on Base.metadata
+
     Base.metadata.create_all(bind=engine_to_use)
     _migrate_predictions_nullable_rsl(engine_to_use)
     _migrate_vision_assessment_columns(engine_to_use)
+    _migrate_vendor_scoping_columns(engine_to_use)

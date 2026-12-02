@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SELL-FIRST — Vendor Login</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/static/css/login.css">
+</head>
+<body class="auth-body" data-stage="0">
+
+  <!-- Subtle Analog Grain & Architectural Guide Lines -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="guide-lines" aria-hidden="true"></div>
+
+  <!-- Stage Backdrop (matches landing page depth & botanical framing) -->
+  <div class="auth-backdrop" aria-hidden="true">
+    <div class="auth-ghost-word" id="auth-ghost-word">STORAGE</div>
+    <div class="auth-glow"></div>
+
+    <svg class="auth-botanical auth-botanical--left" viewBox="0 0 420 420">
+      <path d="M-20 420 C30 270 150 220 250 275 C160 325 90 385 -20 420Z" fill="#3F7D32" opacity="0.28"/>
+      <path d="M40 420 C110 300 220 275 305 320 C225 360 150 400 40 420Z" fill="#70A847" opacity="0.24"/>
+      <circle cx="95" cy="245" r="46" fill="none" stroke="#3F7D32" stroke-opacity="0.16" stroke-width="1.5"/>
+    </svg>
+
+    <svg class="auth-botanical auth-botanical--right" viewBox="0 0 420 420">
+      <circle cx="310" cy="145" r="76" fill="#FBE3A0" opacity="0.45"/>
+      <path d="M120 420 C210 315 330 295 430 345 L430 420Z" fill="#9BBF86" opacity="0.32"/>
+      <circle cx="290" cy="150" r="108" fill="none" stroke="#3F7D32" stroke-opacity="0.12" stroke-width="1.5"/>
+    </svg>
+  </div>
+
+  <!-- Floating Pill Header (identical geometry & tokens to landing page) -->
+  <header class="header auth-header-in" id="site-header">
+    <a href="/" class="gauche brand-lockup" aria-label="SELL-FIRST Home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
+          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
+          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
+        </svg>
+      </span>
+      <span class="wordmark">SELL-FIRST</span>
+    </a>
+
+    <nav class="nav-center" aria-label="Workspace switcher">
+      <a href="/" class="nav-link">Overview</a>
+      <a href="/demo/hardware" class="nav-link">Live Hardware</a>
+      <a href="/demo/sim" class="nav-link">Simulation</a>
+      <a href="/login" class="nav-link is-active" aria-current="page">Vendor Login</a>
+    </nav>
+
+    <div class="droite">
+      <a href="/demo/sim" class="pillBtn pillBtn--glass nav-mobile-demo">Demo</a>
+      <a href="/" class="pillBtn pillBtn--ink pillBtn--cta">
+        <span>Back to overview</span>
+        <span class="cta-disc" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11.5 8H4.5M8 4.5L4.5 8 8 11.5"/>
+          </svg>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Editorial Split Portal -->
+  <main class="auth-stage">
+    <!-- Left Column: Brand Voice & Context -->
+    <section class="auth-editorial" aria-label="Vendor workspace overview">
+      <div class="hero-eyebrow auth-reveal" style="--delay: 0s">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span class="mono-label">CORE PRODUCT · VENDOR WORKSPACE</span>
+      </div>
+
+      <h1 class="auth-title auth-reveal" id="auth-editorial-title" style="--delay: 0.04s">
+        <span class="auth-title-line">Your cold room,</span>
+        <span class="auth-title-line">ranked <em>every</em> morning.</span>
+      </h1>
+
+      <p class="auth-sub auth-reveal" id="auth-editorial-sub" style="--delay: 0.08s">
+        Sign in to view live batch urgency, 7-day ripening trajectories, and pair edge cameras with your storage crates.
+      </p>
+
+      <div class="auth-pillars auth-reveal" style="--delay: 0.12s">
+        <article class="pillar-card surface-glass-strong">
+          <span class="mono-label">01 · ISOLATED WORKSPACE</span>
+          <div class="pillar-title">Private crate telemetry</div>
+          <p class="pillar-meta">HTTP-only JWT sessions keep every vendor’s batches, alerts, and rules strictly scoped.</p>
+        </article>
+        <article class="pillar-card surface-glass-strong">
+          <span class="mono-label">02 · EDGE PAIRING</span>
+          <div class="pillar-title">Instant device token</div>
+          <p class="pillar-meta">Provision ESP32-CAM &amp; HX711 nodes with one rotated X-Device-Token header.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Right Column: Frosted Glass Auth Card -->
+    <section class="auth-card auth-reveal" style="--delay: 0.05s" aria-label="Vendor authentication">
+      <div class="auth-card-top">
+        <span class="mono-label auth-step-tag" id="auth-step-tag">01 / AUTHENTICATE</span>
+
+        <div class="seg-group" role="tablist" aria-label="Account mode">
+          <button type="button" class="seg-btn is-active" id="tab-signin" role="tab" aria-selected="true" aria-controls="login-form">Sign In</button>
+          <button type="button" class="seg-btn" id="tab-register" role="tab" aria-selected="false" aria-controls="register-form">Create Account</button>
+        </div>
+      </div>
+
+      <div class="auth-card-head">
+        <h2 class="auth-card-title" id="auth-card-title">Sign in to your storage</h2>
+        <p class="auth-card-desc" id="auth-card-desc">Enter your workspace email and password to open the live ranking board.</p>
+      </div>
+
+      <div id="auth-error" class="error-banner hidden" role="alert"></div>
+
+      <!-- Sign In Form -->
+      <form id="login-form" class="auth-form">
+        <label class="auth-field">
+          <span class="auth-field-label">Email</span>
+          <div class="auth-input-wrap">
+            <input type="email" id="login-email" name="email" autocomplete="email" required placeholder="vendor@market.com">
+          </div>
+        </label>
+
+        <label class="auth-field">
+          <span class="auth-field-label">Password</span>
+          <div class="auth-input-wrap auth-input-wrap--password">
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="••••••••">
+            <button type="button" class="pwd-toggle" data-toggle-pwd="login-password" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </label>
+
+        <button type="submit" class="btnOmbre auth-submit" id="btn-login-submit">
+          <span class="btnOmbre__face">
+            <span class="btn-label">Sign In to Live Dashboard</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 8h9M8.5 4l4 4-4 4"/>
+            </svg>
+          </span>
+        </button>
+      </form>
+
+      <!-- Create Account Form -->
+      <form id="register-form" class="auth-form hidden">
+        <label class="auth-field">
+          <span class="auth-field-label">Business / Warehouse Name</span>
+          <div class="auth-input-wrap">
+            <input type="text" id="reg-business" name="business_name" autocomplete="organization" required placeholder="e.g. Mysore Banana Co.">
+          </div>
+        </label>
+
+        <label class="auth-field">
+          <span class="auth-field-label">Email</span>
+          <div class="auth-input-wrap">
+            <input type="email" id="reg-email" name="email" autocomplete="email" required placeholder="owner@warehouse.com">
+          </div>
+        </label>
+
+        <label class="auth-field">
+          <span class="auth-field-label">Password (min 6 characters)</span>
+          <div class="auth-input-wrap auth-input-wrap--password">
+            <input type="password" id="reg-password" name="password" autocomplete="new-password" required minlength="6" placeholder="••••••••">
+            <button type="button" class="pwd-toggle" data-toggle-pwd="reg-password" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </label>
+
+        <button type="submit" class="btnOmbre auth-submit" id="btn-register-submit">
+          <span class="btnOmbre__face">
+            <span class="btn-label">Create Vendor Workspace</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 8h9M8.5 4l4 4-4 4"/>
+            </svg>
+          </span>
+        </button>
+      </form>
+
+      <!-- One-Time Hardware Pairing Token Reveal -->
+      <div id="token-reveal" class="token-box hidden" role="status" aria-live="polite">
+        <div class="token-box-head">
+          <span class="mono-label">HARDWARE PAIRING TOKEN (SAVE ONCE)</span>
+          <button type="button" class="token-copy-btn" id="btn-copy-token">Copy</button>
+        </div>
+        <p>Use this <code>X-Device-Token</code> header on your ESP32-CAM or edge bridge:</p>
+        <div class="token-code-wrap">
+          <code id="new-device-token"></code>
+        </div>
+        <a href="/app" class="pillBtn pillBtn--ink pillBtn--lg token-cta">
+          <span>Continue to Dashboard</span>
+          <span class="cta-disc" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
+            </svg>
+          </span>
+        </a>
+      </div>
+
+      <div class="auth-card-foot">
+        <span>Exploring without an account?</span>
+        <div class="auth-foot-links">
+          <a href="/demo/hardware">Live Hardware</a>
+          <a href="/demo/sim">Simulation Lab</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/login.js"></script>
+</body>
+</html>

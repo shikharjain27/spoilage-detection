@@ -7,6 +7,7 @@ Provides:
 - Lifecycle management for SQLite initialization and MQTT background listener
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -25,6 +26,10 @@ from sqlalchemy.orm import Session
 
 from backend.config import settings
 from backend.database import get_db, init_db, SessionLocal
+from backend.sim_database import init_sim_db
+from backend.routes_demo_hardware import router as demo_hardware_router
+from backend.routes_demo_sim import router as demo_sim_router
+from backend.routes_core_v1 import router as core_v1_router
 from backend import models, crud, schemas, fusion, notifier
 from backend.mqtt_listener import MQTTIngestionWorker
 from simulator.sensor_sim import AmbientSensorSimulator
@@ -102,30 +107,35 @@ mqtt_worker = MQTTIngestionWorker(
 )
 
 
+async def _daily_digest_loop():
+    """Periodically check for due vendor daily digest emails."""
+    while True:
+        try:
+            db = SessionLocal()
+            try:
+                notifier.run_due_daily_digests(db, force_mock=False)
+            finally:
+                db.close()
+        except Exception as exc:
+            logger.warning("Daily digest check error: %s", exc)
+        await asyncio.sleep(900)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application startup and shutdown hooks."""
-    logger.info("Initializing SQLite database...")
+    logger.info("Initializing Core SQLite database (empty by default) and isolated Sim DB...")
     init_db()
+    init_sim_db()
 
-    # Seed default batches B1, B2, B3 if database is empty
-    db = SessionLocal()
-    try:
-        existing = crud.get_all_batches(db)
-        if not existing:
-            crud.create_batch(db, "B1", "Robusta Batch (Normal)", 1050.0, "simulated")
-            crud.create_batch(db, "B2", "Cavendish Batch (High Loss)", 1200.0, "simulated")
-            crud.create_batch(db, "B3", "Grand Naine (Firm Green)", 950.0, "simulated")
-            logger.info("Seeded default batches B1, B2, B3.")
-    finally:
-        db.close()
-
-    # Start MQTT background worker
+    # Start MQTT background worker and daily digest scheduler
     mqtt_worker.start()
+    digest_task = asyncio.create_task(_daily_digest_loop())
 
     yield
 
     # Shutdown
+    digest_task.cancel()
     mqtt_worker.stop()
     logger.info("Server shutdown complete.")
 
@@ -145,6 +155,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(demo_hardware_router)
+app.include_router(demo_sim_router)
+app.include_router(core_v1_router)
+
 # Mount static files and frontend directories
 app.mount("/static", StaticFiles(directory=str(DASHBOARD_DIR)), name="static")
 app.mount("/shared", StaticFiles(directory=str(DASHBOARD_DIR / "shared")), name="shared")
@@ -161,9 +175,19 @@ def serve_landing():
     return FileResponse(index_file)
 
 
+@app.get("/login", include_in_schema=False)
+def serve_login():
+    """Serve the Core Product vendor login & registration portal."""
+    login_file = DASHBOARD_DIR / "login.html"
+    if not login_file.exists():
+        raise HTTPException(status_code=404, detail="login.html not found")
+    return FileResponse(login_file)
+
+
+@app.get("/app", include_in_schema=False)
 @app.get("/app.html", include_in_schema=False)
 def serve_dashboard_app():
-    """Serve the calm vendor-facing SELL-FIRST dashboard."""
+    """Serve the authenticated Core Product SELL-FIRST dashboard."""
     app_file = DASHBOARD_DIR / "app.html"
     if not app_file.exists():
         raise HTTPException(status_code=404, detail="Dashboard app.html not found")
@@ -172,8 +196,26 @@ def serve_dashboard_app():
 
 @app.get("/demo", include_in_schema=False)
 def serve_demo():
-    """Redirect /demo to the independent Simulation Lab inside /app.html#/sim."""
-    return RedirectResponse(url="/app.html#/sim")
+    """Redirect /demo to the isolated Section B Accelerated Simulation."""
+    return RedirectResponse(url="/demo/sim")
+
+
+@app.get("/demo/hardware", include_in_schema=False)
+def serve_demo_hardware():
+    """Serve Section A: Live Hardware Spoilage Tester."""
+    hw_file = DASHBOARD_DIR / "demo_hardware.html"
+    if not hw_file.exists():
+        raise HTTPException(status_code=404, detail="demo_hardware.html not found")
+    return FileResponse(hw_file)
+
+
+@app.get("/demo/sim", include_in_schema=False)
+def serve_demo_sim():
+    """Serve Section B: Accelerated Multi-Batch Simulation."""
+    sim_file = DASHBOARD_DIR / "demo_sim.html"
+    if not sim_file.exists():
+        raise HTTPException(status_code=404, detail="demo_sim.html not found")
+    return FileResponse(sim_file)
 
 
 # --- System Status Endpoints ---

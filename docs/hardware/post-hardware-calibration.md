@@ -1,25 +1,28 @@
 # Antigravity Instructions: Post-Hardware Assembly & Real-Data Calibration
 
 > **Audience:** Antigravity (AI Engineering Agent).  
-> **When to execute:** Only **after** the physical hardware rig (`ESP32-CAM`, `BME680`, `3x HX711` load cells, LED ring/strip, 18% gray reference card, and tray mount) is wired, flashed per [wiring-and-flashing.md](wiring-and-flashing.md), and has captured real sensor readings and camera frames.  
+> **When to execute:** Only **after** the finalized single-node physical hardware rig (`ESP32-CAM`, `BME680`, `1x HX711` load cell, reused desk lamp lighting, and matte-white tray/paper background) is wired, flashed with `esp32cam_usb_serial` per [wiring-and-flashing.md](wiring-and-flashing.md), and streaming via `tools/serial_bridge.py` (or, for the optional Wi-Fi multi-batch build, MQTT + `/upload/composite`).  
 > **Rule:** Preserve `PROJECT_CONTEXT.md` Sections 2 & 4.2 (frozen data contract). Put all tuned constants in `backend/config.py`, run `.venv/bin/pytest tests/` after each change, and update `docs/decisions.md` + `docs/vision_eval.md`.
 
 ---
 
 ## 1. Pre-Flight Verification Checklist
-Before editing code, verify real hardware data exists in SQLite (`data/spoilage.db`) and `data/uploads/`:
-1. Confirm MQTT broker (Mosquitto) is receiving live `spoilage/ambient/telemetry` and `spoilage/<batch_id>/weight` (`source="live"`).
-2. Confirm `POST /upload/composite` (or `/upload/<batch_id>`) has saved real JPEG frames in `data/uploads/composite_*.jpg` and `data/uploads/B*_*.jpg`.
-3. Check `GET /api/meta` -> verify `rejected_readings == 0` (or inspect server logs if non-zero to fix firmware payload formatting/ADC glitches).
+Before editing code, verify real hardware data is arriving cleanly:
+- **Finalized Single-Node USB Serial Rig (`/demo/hardware`):**
+  1. Confirm `python -m tools.serial_bridge --server http://127.0.0.1:8000` shows connected status and `parse_errors == 0`.
+  2. Confirm `/demo/hardware` (`GET /api/demo/hardware/state`) displays live `temp_c`, `rh_pct`, `gas_res_ohm`, `weight_g`, and recent JPEG captures from the `ESP32-CAM`.
+- **Optional Multi-Batch Wi-Fi/MQTT Rig (`/api/v1/*` or legacy `/api/*`):**
+  1. Confirm MQTT broker (Mosquitto) is receiving live `spoilage/ambient/telemetry` and `spoilage/<batch_id>/weight` (`source="live"`).
+  2. Confirm `POST /upload/composite` (or `/upload/<batch_id>`) has saved real JPEG frames in `data/uploads/composite_*.jpg` and `data/uploads/B*_*.jpg`.
+  3. Check `GET /api/meta` -> verify `rejected_readings == 0`.
 
 ---
 
 ## 2. Codebase Changes to Perform After Real Hardware Input
 
-### 2.1 Camera ROI & Reference Card Calibration (`backend/config.py`, `vision/cropper.py`)
-- **Action:** Inspect real `data/uploads/composite_*.jpg` captures. Measure actual normalized `[0.0, 1.0]` bounding boxes `(xmin, ymin, xmax, ymax)` for trays `B1`, `B2`, `B3`, and the 18% gray reference card `REF`.
-- **Edit target:** Update `DEFAULT_ROI_LAYOUT` in `backend/config.py` (or ensure `vision/cropper.py` reads `settings.DEFAULT_ROI_LAYOUT`).
-- **Verification:** Re-run `POST /upload/composite` on a real frame and confirm `B1_*.jpg`, `B2_*.jpg`, `B3_*.jpg` cleanly frame each banana bunch without neighboring-tray or wall bleed, and `REF` covers only the gray card.
+### 2.1 Camera Framing & Background Check (`backend/config.py`, `vision/cropper.py`)
+- **Single-Batch USB Serial Rig:** Verify the overhead camera cleanly frames the single white tray/paper background with minimal desk bleed (no `MultiBatchCropper` ROI slicing needed for `/demo/hardware`).
+- **Optional Multi-Batch Composite Rig:** If using `POST /upload/composite`, inspect `data/uploads/composite_*.jpg` captures, measure normalized `[0.0, 1.0]` bounding boxes `(xmin, ymin, xmax, ymax)` for trays `B1`, `B2`, `B3`, and `REF`, and update `DEFAULT_ROI_LAYOUT` in `backend/config.py`.
 
 ### 2.2 Tray Background Masking & Vision Model Validation (`vision/feature_extractor.py`, `vision/normalizer.py`, `vision/classifier.py`, `backend/config.py`)
 - **Action 1 (Foreground Mask Audit):** Run `inspect_foreground_mask()` from `vision/feature_extractor.py` on real normalized crops `data/uploads/B*_*.jpg`.
@@ -42,7 +45,7 @@ Before editing code, verify real hardware data exists in SQLite (`data/spoilage.
 - **Operational note:** Call `POST /api/gas-baseline/reset` whenever starting a fresh physical storage run.
 
 ### 2.4 HX711 Weight Calibration & Tare Tolerance (`firmware/src/main.cpp`, `backend/config.py`)
-- **Action:** Verify `CALIBRATION_B1`, `CALIBRATION_B2`, `CALIBRATION_B3` in `firmware/src/main.cpp` using known reference masses (see `docs/hardware/wiring-and-flashing.md` Section 3).
+- **Action:** Verify `CALIBRATION_B1` (and `CALIBRATION_B2`/`CALIBRATION_B3` if running the optional 3-batch Wi-Fi build) in `firmware/src/main.cpp` using known reference masses (see `docs/hardware/wiring-and-flashing.md` Section 4).
 - **Edit target (`backend/config.py`):** Inspect empty/low-load HX711 noise in `WeightReading` rows; tighten or adjust `WEIGHT_NEGATIVE_TOLERANCE_G` (currently `-20.0` g) based on measured ADC jitter.
 - **Verify:** Confirm `crud.calculate_weight_loss_rate()` produces physically plausible `%/day` slopes without ADC spikes distorting `calculate_transpiration_factor()`.
 

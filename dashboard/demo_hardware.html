@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SELL-FIRST — Live Hardware Tester</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/static/css/demo_suite.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="demo-body" data-stage="0">
+
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="header-scrim" aria-hidden="true"></div>
+
+  <!-- Floating Pill Header (identical geometry to landing & login) -->
+  <header class="header" id="site-header">
+    <a href="/" class="gauche brand-lockup" aria-label="SELL-FIRST Home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
+          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
+          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
+        </svg>
+      </span>
+      <span class="wordmark">SELL-FIRST</span>
+    </a>
+
+    <nav class="nav-center" aria-label="Workspace switcher">
+      <a href="/" class="nav-link">Overview</a>
+      <a href="/demo/hardware" class="nav-link is-active" aria-current="page">Live Hardware</a>
+      <a href="/demo/sim" class="nav-link">End-to-End Sim</a>
+      <a href="/app" class="nav-link">Vendor App</a>
+    </nav>
+
+    <div class="droite header-control-row">
+      <button type="button" class="btn-sm btn-sm--ink" id="btn-toggle-drawer">Virtual Input</button>
+      <button type="button" class="btn-sm btn-sm--danger" id="btn-reset-hw">Reset</button>
+    </div>
+  </header>
+
+  <!-- Mobile Suite Switcher (<= 1024px) -->
+  <nav class="mobile-suite-nav" aria-label="Mobile workspace switcher">
+    <div class="mobile-suite-pills">
+      <a href="/demo/hardware" class="mobile-suite-link is-active">Live Hardware</a>
+      <a href="/demo/sim" class="mobile-suite-link">End-to-End Sim</a>
+      <a href="/app" class="mobile-suite-link">Vendor App</a>
+    </div>
+  </nav>
+
+  <!-- Context Strip -->
+  <div class="demo-banner-wrap">
+    <div class="demo-banner">
+      <div class="demo-banner-left">
+        <span class="mono-tag demo-mode-pill">DEMO · LIVE HARDWARE TESTER</span>
+        <span class="link-pill" id="serial-link-pill" title="Single-batch real-time evaluation in memory; Core DB untouched">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="serial-link-text">USB Disconnected</span>
+        </span>
+      </div>
+      <div class="demo-banner-right">
+        <span class="card-sub demo-header-hide-mobile" title="Single-batch real-time evaluation in memory; Core DB untouched">In-memory session</span>
+        <span class="mono-tag" id="hw-source-tag">SOURCE: IDLE</span>
+      </div>
+    </div>
+  </div>
+
+  <main class="demo-main">
+    <div id="hw-error" class="error-banner hidden" role="alert"></div>
+
+    <!-- Unplugged Virtual Sensor / Upload Photo Drawer -->
+    <section class="card drawer-panel hidden" id="virtual-drawer" aria-label="Virtual Hardware Input">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Virtual Sensor &amp; Photo Input</h2>
+          <span class="card-sub">Unplugged USB Serial test harness</span>
+        </div>
+        <div class="demo-banner-actions">
+          <button type="button" class="btn-sm" data-preset="green">Green</button>
+          <button type="button" class="btn-sm" data-preset="yellow">Yellow</button>
+          <button type="button" class="btn-sm" data-preset="ripe">Ripe</button>
+          <button type="button" class="btn-sm" data-preset="overripe">Overripe</button>
+        </div>
+      </div>
+
+      <div class="drawer-grid">
+        <div>
+          <label class="card-sub" for="v-photo-input" style="display:block;margin-bottom:6px;">Banana Photo (JPEG / PNG)</label>
+          <input type="file" id="v-photo-input" accept="image/*" class="text-input" style="width:100%;padding:6px;">
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm btn-sm--accent" id="btn-send-virtual">Send Snapshot</button>
+            <button type="button" class="btn-sm" id="btn-toggle-auto">Auto 1 Hz: Off</button>
+          </div>
+        </div>
+
+        <div class="slider-grid">
+          <div class="slider-field">
+            <label for="v-weight"><span>Load Cell Weight</span><strong id="v-weight-val">1045 g</strong></label>
+            <input type="range" id="v-weight" min="200" max="2500" step="5" value="1045">
+          </div>
+          <div class="slider-field">
+            <label for="v-temp"><span>Room Temp</span><strong id="v-temp-val">28.0 °C</strong></label>
+            <input type="range" id="v-temp" min="8" max="42" step="0.5" value="28.0">
+          </div>
+          <div class="slider-field">
+            <label for="v-rh"><span>Humidity</span><strong id="v-rh-val">72 %</strong></label>
+            <input type="range" id="v-rh" min="25" max="98" step="1" value="72">
+          </div>
+          <div class="slider-field">
+            <label for="v-gas"><span>BME680 VOC</span><strong id="v-gas-val">38.0 kΩ</strong></label>
+            <input type="range" id="v-gas" min="5000" max="60000" step="500" value="38000">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Above-the-Fold Verdict + Sensor Telemetry -->
+    <div class="grid-hw-top">
+      <section class="card verdict-card" aria-label="Immediate Spoilage Verdict">
+        <div>
+          <div class="card-header">
+            <span class="mono-tag" style="color:var(--muted);">SINGLE-BATCH VERDICT</span>
+            <span class="card-sub tabular" id="hw-updated-at">Waiting for input</span>
+          </div>
+
+          <div class="verdict-row">
+            <div class="verdict-photo-box" id="hw-photo-box">
+              <span>No frame yet<br>Connect ESP32-CAM or upload photo</span>
+            </div>
+
+            <div>
+              <div class="verdict-meta-line">
+                <span class="status-chip status-waiting" id="hw-status-chip">Waiting</span>
+                <span class="mono-tag" id="hw-stage-label" style="color:var(--muted);">STAGE —</span>
+              </div>
+              <div class="verdict-days" id="hw-days-left">—</div>
+              <div class="verdict-action" id="hw-action-text">Connect USB Serial or open Virtual Input to evaluate a batch.</div>
+            </div>
+          </div>
+        </div>
+
+        <details class="tech-details">
+          <summary>Technical diagnostics</summary>
+          <div class="tech-grid tabular">
+            <div>Driver: <strong id="hw-tech-driver">—</strong></div>
+            <div>Model: <strong id="hw-tech-model">—</strong></div>
+            <div>Confidence: <strong id="hw-tech-conf">—</strong></div>
+            <div>VOC Baseline: <strong id="hw-tech-gas-base">—</strong></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" aria-label="Live Hardware Readings">
+        <div class="card-header">
+          <h2 class="card-title">Live Sensor Readings</h2>
+          <span class="mono-tag tabular" style="color:var(--muted);" id="hw-buffer-count">0 / 50 buffered</span>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-tile">
+            <div class="kpi-label">
+              <span>Weight</span>
+              <span class="tip-btn" title="HX711 load cell reading on GPIO 16 / 12">?</span>
+            </div>
+            <div class="kpi-val" id="kpi-weight">—</div>
+            <div class="kpi-base" id="kpi-weight-base">Initial —</div>
+          </div>
+
+          <div class="kpi-tile">
+            <div class="kpi-label">
+              <span>Temp</span>
+              <span class="tip-btn" title="BME680 ambient temperature (20°C baseline)">?</span>
+            </div>
+            <div class="kpi-val" id="kpi-temp">—</div>
+            <div class="kpi-base">Target 14–20°C</div>
+          </div>
+
+          <div class="kpi-tile">
+            <div class="kpi-label">
+              <span>Humidity</span>
+              <span class="tip-btn" title="BME680 relative humidity (optimal 80–90%)">?</span>
+            </div>
+            <div class="kpi-val" id="kpi-rh">—</div>
+            <div class="kpi-base">Optimal 80–90%</div>
+          </div>
+
+          <div class="kpi-tile">
+            <div class="kpi-label">
+              <span>Storage Air</span>
+              <span class="tip-btn" id="kpi-gas-tip" title="BME680 VOC resistance relative to session warm-up baseline">?</span>
+            </div>
+            <div class="kpi-val" id="kpi-air">—</div>
+            <div class="kpi-base" id="kpi-gas-ohm">— kΩ</div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div class="chart-box">
+            <canvas id="hw-trend-chart"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/demo_hardware.js"></script>
+</body>
+</html>

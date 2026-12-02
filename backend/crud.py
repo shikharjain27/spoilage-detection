@@ -20,6 +20,7 @@ def create_batch(
     initial_weight_g: float,
     source_type: str = "simulated",
     protect_recorded: bool = False,
+    vendor_id: Optional[str] = None,
 ) -> models.Batch:
     """Create or update a produce batch.
 
@@ -28,6 +29,8 @@ def create_batch(
     """
     existing = db.query(models.Batch).filter(models.Batch.id == batch_id).first()
     if existing:
+        if vendor_id is not None and existing.vendor_id not in (None, vendor_id):
+            raise ValueError(f"Batch '{batch_id}' belongs to another vendor.")
         if protect_recorded and existing.source_type == "recorded" and source_type != "recorded":
             raise ValueError(
                 f"Batch '{batch_id}' is tagged 'recorded' and cannot be relabelled or overwritten as '{source_type}'."
@@ -35,6 +38,8 @@ def create_batch(
         existing.name = name
         existing.initial_weight_g = initial_weight_g
         existing.source_type = source_type
+        if vendor_id is not None:
+            existing.vendor_id = vendor_id
         existing.status = "active"
         db.commit()
         db.refresh(existing)
@@ -42,6 +47,7 @@ def create_batch(
 
     batch = models.Batch(
         id=batch_id,
+        vendor_id=vendor_id,
         name=name,
         initial_weight_g=initial_weight_g,
         source_type=source_type,
@@ -53,22 +59,36 @@ def create_batch(
     return batch
 
 
-def get_batch(db: Session, batch_id: str) -> Optional[models.Batch]:
-    """Retrieve batch by ID."""
-    return db.query(models.Batch).filter(models.Batch.id == batch_id).first()
+def get_batch(db: Session, batch_id: str, vendor_id: Optional[str] = None) -> Optional[models.Batch]:
+    """Retrieve batch by ID, optionally scoped to `vendor_id`."""
+    query = db.query(models.Batch).filter(models.Batch.id == batch_id)
+    if vendor_id is not None:
+        query = query.filter(models.Batch.vendor_id == vendor_id)
+    return query.first()
 
 
-def get_all_batches(db: Session, status: Optional[str] = None) -> List[models.Batch]:
-    """Retrieve all batches, optionally filtered by status."""
+def get_all_batches(
+    db: Session,
+    status: Optional[str] = None,
+    vendor_id: Optional[str] = None,
+) -> List[models.Batch]:
+    """Retrieve all batches, optionally filtered by status and vendor_id."""
     query = db.query(models.Batch)
+    if vendor_id is not None:
+        query = query.filter(models.Batch.vendor_id == vendor_id)
     if status:
         query = query.filter(models.Batch.status == status)
     return query.order_by(models.Batch.id).all()
 
 
-def log_ambient_telemetry(db: Session, telemetry: schemas.AmbientTelemetry) -> models.AmbientTelemetry:
+def log_ambient_telemetry(
+    db: Session,
+    telemetry: schemas.AmbientTelemetry,
+    vendor_id: Optional[str] = None,
+) -> models.AmbientTelemetry:
     """Insert an ambient telemetry reading."""
     record = models.AmbientTelemetry(
+        vendor_id=vendor_id,
         ts=telemetry.ts,
         temp_c=telemetry.temp_c,
         rh_pct=telemetry.rh_pct,
@@ -82,20 +102,28 @@ def log_ambient_telemetry(db: Session, telemetry: schemas.AmbientTelemetry) -> m
     return record
 
 
-def get_latest_ambient(db: Session) -> Optional[models.AmbientTelemetry]:
+def get_latest_ambient(
+    db: Session,
+    vendor_id: Optional[str] = None,
+) -> Optional[models.AmbientTelemetry]:
     """Get the most recent ambient telemetry reading."""
-    return db.query(models.AmbientTelemetry).order_by(desc(models.AmbientTelemetry.ts)).first()
+    query = db.query(models.AmbientTelemetry)
+    if vendor_id is not None:
+        query = query.filter(models.AmbientTelemetry.vendor_id == vendor_id)
+    return query.order_by(desc(models.AmbientTelemetry.ts)).first()
 
 
-def get_ambient_history(db: Session, hours: float = 24.0) -> List[models.AmbientTelemetry]:
+def get_ambient_history(
+    db: Session,
+    hours: float = 24.0,
+    vendor_id: Optional[str] = None,
+) -> List[models.AmbientTelemetry]:
     """Get ambient telemetry records within the past N hours."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    return (
-        db.query(models.AmbientTelemetry)
-        .filter(models.AmbientTelemetry.ts >= since)
-        .order_by(models.AmbientTelemetry.ts)
-        .all()
-    )
+    query = db.query(models.AmbientTelemetry).filter(models.AmbientTelemetry.ts >= since)
+    if vendor_id is not None:
+        query = query.filter(models.AmbientTelemetry.vendor_id == vendor_id)
+    return query.order_by(models.AmbientTelemetry.ts).all()
 
 
 def log_weight_reading(db: Session, weight_data: schemas.BatchWeight) -> models.WeightReading:
@@ -152,15 +180,16 @@ def calculate_weight_loss_rate(db: Session, batch_id: str, hours: float = 24.0) 
     return max(0.0, round(daily_rate, 2))
 
 
-def get_ambient_gas_baseline(db: Session) -> dict:
+def get_ambient_gas_baseline(db: Session, vendor_id: Optional[str] = None) -> dict:
     """Compute/retrieve robust shared ambient gas baseline after heater burn-in."""
-    state = (
-        db.query(models.GasBaselineState)
-        .order_by(desc(models.GasBaselineState.id))
-        .first()
-    )
+    state_query = db.query(models.GasBaselineState)
+    if vendor_id is not None:
+        state_query = state_query.filter(models.GasBaselineState.vendor_id == vendor_id)
+    state = state_query.order_by(desc(models.GasBaselineState.id)).first()
 
     query = db.query(models.AmbientTelemetry)
+    if vendor_id is not None:
+        query = query.filter(models.AmbientTelemetry.vendor_id == vendor_id)
     if state is not None and state.reset_at is not None:
         query = query.filter(models.AmbientTelemetry.ts >= state.reset_at)
     readings = query.order_by(models.AmbientTelemetry.ts).all()
@@ -178,6 +207,7 @@ def get_ambient_gas_baseline(db: Session) -> dict:
 
     if state is None:
         state = models.GasBaselineState(
+            vendor_id=vendor_id,
             baseline_ohm=baseline_ohm,
             baseline_source=baseline_source,
         )
@@ -196,13 +226,18 @@ def get_ambient_gas_baseline(db: Session) -> dict:
     }
 
 
-def reset_ambient_gas_baseline(db: Session, baseline_ohm: Optional[float] = None) -> dict:
+def reset_ambient_gas_baseline(
+    db: Session,
+    baseline_ohm: Optional[float] = None,
+    vendor_id: Optional[str] = None,
+) -> dict:
     """Reset the shared ambient gas baseline tracking window for a new run."""
     now = models.utc_now()
     source = "manual_override" if (baseline_ohm is not None and baseline_ohm > 0) else "burnin_fallback_uncalibrated"
     val = round(float(baseline_ohm), 1) if (baseline_ohm is not None and baseline_ohm > 0) else settings.GAS_FALLBACK_BASELINE_OHM
 
     state = models.GasBaselineState(
+        vendor_id=vendor_id,
         baseline_ohm=val,
         baseline_source=source,
         reset_at=now,
@@ -311,9 +346,11 @@ def log_notification(
     body: str,
     recipient: str = "vendor@local",
     status: str = "MOCK_DISPLAYED",
+    vendor_id: Optional[str] = None,
 ) -> models.NotificationLog:
     """Save an automated notification dispatch record."""
     record = models.NotificationLog(
+        vendor_id=vendor_id,
         batch_id=batch_id,
         ts=ts,
         urgency_level=urgency_level,
@@ -328,14 +365,16 @@ def log_notification(
     return record
 
 
-def get_recent_notifications(db: Session, limit: int = 20) -> List[models.NotificationLog]:
+def get_recent_notifications(
+    db: Session,
+    limit: int = 20,
+    vendor_id: Optional[str] = None,
+) -> List[models.NotificationLog]:
     """Retrieve recent notification records."""
-    return (
-        db.query(models.NotificationLog)
-        .order_by(desc(models.NotificationLog.ts))
-        .limit(limit)
-        .all()
-    )
+    query = db.query(models.NotificationLog)
+    if vendor_id is not None:
+        query = query.filter(models.NotificationLog.vendor_id == vendor_id)
+    return query.order_by(desc(models.NotificationLog.ts)).limit(limit).all()
 
 
 def iter_telemetry_csv_chunks(
@@ -344,9 +383,12 @@ def iter_telemetry_csv_chunks(
     to_ts: Optional[datetime] = None,
     source: Optional[str] = None,
     chunk_size: int = 100,
+    vendor_id: Optional[str] = None,
 ) -> Iterator[str]:
     """Stream ambient telemetry and aligned per-batch weights as RFC 4180 CSV chunks."""
     query = db.query(models.AmbientTelemetry)
+    if vendor_id is not None:
+        query = query.filter(models.AmbientTelemetry.vendor_id == vendor_id)
     if from_ts is not None:
         query = query.filter(models.AmbientTelemetry.ts >= from_ts)
     if to_ts is not None:
@@ -355,7 +397,7 @@ def iter_telemetry_csv_chunks(
         query = query.filter(models.AmbientTelemetry.source == source)
 
     telemetry_rows = query.order_by(models.AmbientTelemetry.ts).all()
-    batches = get_all_batches(db)
+    batches = get_all_batches(db, vendor_id=vendor_id)
     batch_ids = [b.id for b in batches]
 
     # Pre-fetch per-batch weight timelines for O(log W) nearest-prior alignment
@@ -374,7 +416,7 @@ def iter_telemetry_csv_chunks(
         val_list = [w.weight_g for w in w_rows]
         weight_series[b_id] = (ts_list, val_list)
 
-    gas_baseline = get_ambient_gas_baseline(db)
+    gas_baseline = get_ambient_gas_baseline(db, vendor_id=vendor_id)
     baseline_ohm = gas_baseline["baseline_ohm"]
 
     output = io.StringIO()

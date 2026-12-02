@@ -1,6 +1,6 @@
 # Architecture Plan — Strict Separation of Demonstration Suite & Core Product
 
-**Status:** Draft for Review (Pre-Implementation)  
+**Status:** Finalized (Option A Single-Batch Hardware Rig + Strict Separation Implemented)  
 **Target Codebase:** Post-Harvest Spoilage Prediction & Sell-First Advisor (`SELL-FIRST`)  
 **Supersedes:** Mixed single-DB / mock-fallback coupling in `backend/app.py`, `dashboard/js/api.js`, and `dashboard/app.html`
 

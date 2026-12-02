@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SELL-FIRST — Accelerated Simulation</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/static/css/demo_suite.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="demo-body" data-stage="0">
+
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="header-scrim" aria-hidden="true"></div>
+
+  <!-- Floating Pill Header -->
+  <header class="header" id="site-header">
+    <a href="/" class="gauche brand-lockup" aria-label="SELL-FIRST Home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
+          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
+          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
+        </svg>
+      </span>
+      <span class="wordmark">SELL-FIRST</span>
+    </a>
+
+    <nav class="nav-center" aria-label="Workspace switcher">
+      <a href="/" class="nav-link">Overview</a>
+      <a href="/demo/hardware" class="nav-link">Live Hardware</a>
+      <a href="/demo/sim" class="nav-link is-active" aria-current="page">End-to-End Sim</a>
+      <a href="/app" class="nav-link">Vendor App</a>
+    </nav>
+
+    <div class="droite header-control-row">
+      <select id="sim-run-select" class="header-select" aria-label="Select replay dataset"></select>
+      <button type="button" class="btn-sm btn-sm--danger" id="btn-sim-reset">Reset</button>
+    </div>
+  </header>
+
+  <!-- Mobile Suite Switcher (<= 1024px) -->
+  <nav class="mobile-suite-nav" aria-label="Mobile workspace switcher">
+    <div class="mobile-suite-pills">
+      <a href="/demo/hardware" class="mobile-suite-link">Live Hardware</a>
+      <a href="/demo/sim" class="mobile-suite-link is-active">End-to-End Sim</a>
+      <a href="/app" class="mobile-suite-link">Vendor App</a>
+    </div>
+  </nav>
+
+  <!-- Context Strip -->
+  <div class="demo-banner-wrap">
+    <div class="demo-banner">
+      <div class="demo-banner-left">
+        <span class="mono-tag demo-mode-pill">DEMO · ACCELERATED SIMULATION</span>
+        <span class="card-sub demo-header-hide-mobile" title="Isolated replay in sim_replay.db running live Vision, Fusion, and Ranking">Isolated replay · Live Fusion &amp; Vision</span>
+      </div>
+      <span class="mono-tag tabular" id="sim-clock-tag">DAY 0.0 / 5.0 · TICK 0</span>
+    </div>
+  </div>
+
+  <main class="demo-main">
+    <div id="sim-error" class="error-banner hidden" role="alert"></div>
+
+    <!-- Playback & What-If Control Strip -->
+    <section class="card playback-card" aria-label="Playback Controls">
+      <div class="playback-bar">
+        <div class="demo-banner-actions">
+          <button type="button" class="btn-sm btn-sm--accent" id="btn-sim-play">Play</button>
+          <button type="button" class="btn-sm" id="btn-sim-step">+1 Step</button>
+          <div class="seg-group" role="group" aria-label="Playback speed">
+            <button type="button" class="seg-btn" data-speed="1">1x</button>
+            <button type="button" class="seg-btn is-active" data-speed="10">10x</button>
+            <button type="button" class="seg-btn" data-speed="60">60x</button>
+          </div>
+        </div>
+
+        <div class="scrubber-wrap">
+          <span class="card-sub tabular" id="sim-scrub-label">Day 0.0</span>
+          <input type="range" id="sim-scrubber" min="0" max="40" step="1" value="0" aria-label="Timeline scrubber">
+          <span class="card-sub tabular" id="sim-scrub-max">Day 5.0</span>
+        </div>
+
+        <details class="climate-details">
+          <summary class="btn-sm">What-If Climate</summary>
+          <div class="climate-sliders">
+            <label class="card-sub">Temp offset: <strong id="lbl-temp-off">+0.0°C</strong>
+              <input type="range" id="sim-temp-off" min="-10" max="15" step="1" value="0">
+            </label>
+            <label class="card-sub">RH offset: <strong id="lbl-rh-off">+0%</strong>
+              <input type="range" id="sim-rh-off" min="-25" max="25" step="5" value="0">
+            </label>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Main Monitoring View (Above the Fold) -->
+    <div class="grid-sim-top">
+      <div class="sim-col">
+        <!-- Sell-First Verdict Card -->
+        <section class="card" aria-label="Top Sell-First Verdict">
+          <div class="card-header">
+            <span class="mono-tag" style="color:var(--muted);">SELL FIRST PRIORITY #1</span>
+            <span class="card-sub tabular" id="hero-sim-driver">—</span>
+          </div>
+          <div class="verdict-row">
+            <div class="verdict-photo-box" id="sim-hero-photo">
+              <span>Loading frame…</span>
+            </div>
+            <div>
+              <div class="verdict-meta-line">
+                <span class="status-chip status-waiting" id="sim-hero-chip">—</span>
+                <strong id="sim-hero-name">—</strong>
+              </div>
+              <div class="verdict-days" id="sim-hero-days">—</div>
+              <div class="verdict-action" id="sim-hero-action">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ranked Batches List -->
+        <section class="card" aria-label="Ranked Batch Priority">
+          <div class="card-header">
+            <h2 class="card-title">All Batches (Sell-First Order)</h2>
+            <span class="mono-tag" style="color:var(--muted);" title="Click any batch row to inspect its photo progression and 7-day curve">SELECT ROW</span>
+          </div>
+          <div class="batch-list" id="sim-batch-list"></div>
+        </section>
+      </div>
+
+      <!-- Right Column: Room Air + Selected Batch Photo Timeline & Curves -->
+      <div class="sim-col">
+        <section class="card" aria-label="Storage Room Conditions">
+          <div class="card-header">
+            <h2 class="card-title">Storage Room</h2>
+            <span class="mono-tag" style="color:var(--muted);" id="sim-air-badge">Air: Normal</span>
+          </div>
+          <div class="kpi-strip kpi-strip--3">
+            <div class="kpi-tile">
+              <div class="kpi-label"><span>Temp</span></div>
+              <div class="kpi-val" id="sim-temp-val">—</div>
+              <div class="kpi-base">Target 14–20°C</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label"><span>Humidity</span></div>
+              <div class="kpi-val" id="sim-rh-val">—</div>
+              <div class="kpi-base">Optimal 80–90%</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label"><span>Air</span><span class="tip-btn" id="sim-gas-tip" title="BME680 VOC deviation">?</span></div>
+              <div class="kpi-val" id="sim-air-val">—</div>
+              <div class="kpi-base" id="sim-gas-sub">— kΩ</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="Selected Batch Progression">
+          <div class="card-header">
+            <h2 class="card-title" id="sim-detail-title">Batch Timeline</h2>
+            <span class="mono-tag tabular" style="color:var(--muted);" id="sim-detail-meta">—</span>
+          </div>
+          <div class="photo-strip" id="sim-photo-strip"></div>
+          <div class="chart-box" style="margin-top:12px;">
+            <canvas id="sim-curve-chart"></canvas>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Email Alert Inbox + Rate-Limited Demo SMTP -->
+    <section class="card" aria-label="Simulated Email Alert Inbox">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Email Alert Inbox</h2>
+          <span class="card-sub" title="Triggers on HIGH / CRITICAL crossings; live SMTP strictly capped at 2 emails/run">Simulated clock · Live SMTP capped at 2/run</span>
+        </div>
+        <span class="mono-tag tabular" id="sim-alert-count">0 ALERTS</span>
+      </div>
+
+      <div class="smtp-strip">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;cursor:pointer;">
+          <input type="checkbox" id="sim-smtp-toggle">
+          <span>Enable Live Demo SMTP</span>
+        </label>
+        <input type="email" id="sim-smtp-email" class="text-input" placeholder="demo-recipient@example.com" value="vendor@demo.local" style="min-width:220px;">
+        <button type="button" class="btn-sm" id="btn-save-smtp">Apply</button>
+        <span class="mono-tag tabular" id="sim-smtp-cap">LIVE SMTP: 0 / 2</span>
+      </div>
+
+      <div class="inbox-grid">
+        <div id="sim-alert-list" class="alert-list-scroll"></div>
+        <div>
+          <iframe id="sim-email-iframe" class="email-preview-frame" sandbox="" title="Alert Email Preview"></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/demo_sim.js"></script>
+</body>
+</html>

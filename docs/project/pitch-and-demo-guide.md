@@ -67,23 +67,15 @@ flowchart TD
 
 To back up the project with unquestionable proof-of-work, execute this simple 4–5 day logging experiment before the final presentation.
 
-### 3.1 Equipment & Setup Checklist
-1. **Produce:** Buy 3 small bunches of bananas (3–4 bananas each):
-   - Bunch A: Hard green (Stage 1–2).
-   - Bunch B: Turning / Light yellow (Stage 3–4).
-   - Bunch C: Fully ripe (Stage 5–6).
-2. **Physical Enclosure:** A clean cardboard box or desktop shelf with the ESP32-CAM mounted 30–40 cm overhead with a constant LED strip or desk lamp.
-3. **Reference Card:** A small gray/white card in the corner of the frame to keep lighting color balance consistent.
-4. **Power & Logging:**
-   - Connect the ESP32-CAM to 5V power.
-   - Connect the laptop to the same local Wi-Fi or mobile hotspot.
-   - Run the logging script on the laptop (`backend/app.py`).
+### 3.1 Equipment & Setup Checklist (Finalized Single-Node Bench Rig)
+1. **Produce:** Grab 2–3 individual bananas or small hands at different ripeness stages to swap onto the single scale during the live demo (e.g., hard green Stage 1–2 vs. fully ripe/spotted Stage 6–7).
+2. **Physical Rig:** A rigid cardboard/wood stand with the `ESP32-CAM` mounted ~25–30 cm above a matte-white plastic plate or A4 paper on the `1× 5 kg load cell`, lit evenly by a household desk lamp.
+3. **Power & Serial Link:**
+   - Connect the `ESP32-CAM` + `BME680` + `1× HX711` to your laptop via the USB-to-TTL adapter and a standard USB data cable (`esp32cam_usb_serial`).
+   - Run the backend and `python -m tools.serial_bridge --server http://127.0.0.1:8000` on your laptop, then open `/demo/hardware`.
 
-### 3.2 Automated Recording Execution
-- The ESP32-CAM uploads a wide image every 1 hour and telemetry every 1 minute.
-- Over 4–5 days, you will gather ~100 time-lapse photos and ~6,000 sensor readings.
-- The system automatically packages this into `data/recorded_run/`, ready to be loaded in the dashboard under the "Recorded Field Run" tab.
-- **Fallback Guarantee:** If hardware procurement is delayed, our system includes pre-compiled datasets (Mendeley day-indexed banana ripening series) structured identically to the recorded run.
+### 3.2 Multi-Batch Replay & Pre-Recorded Fallback
+- For multi-batch `B1–B3` Sell-First ranking across multiple days, `/demo/sim` replays packaged day-indexed banana runs (e.g., Chuquimarca / Mendeley datasets) live through the same Random Forest vision classifier and shelf-life fusion engine.
 
 ---
 
@@ -137,8 +129,8 @@ Use this section to directly generate your expo/final project presentation slide
   - Digital twin simulation with interactive judge controls.
   - Pre-recorded run validation.
 - **Slide 8: Cost Analysis & Scalability**
-  - Total BOM cost: < ₹5,000.
-  - Scalability to other climacteric fruits (mango, papaya, tomato).
+  - Total finalized single-node BOM cost: **< ₹3,000 (~₹2,011 – ₹2,830)** reusing common household cables, desk lamp, and white tray/cardboard.
+  - Scalability to multi-batch retail nodes (`esp32cam` Wi-Fi/MQTT) and other climacteric fruits (mango, papaya, tomato).
 - **Slide 9: Conclusion & Impact**
   - Measurable waste reduction and higher retail realization.
 
@@ -214,7 +206,7 @@ Use this section to directly generate your expo/final project presentation slide
 - **[Phase 10 - ESP32-CAM Firmware & Hardware Edge Bring-Up - COMPLETED]:**
   - Production-ready Arduino C++ firmware written in `firmware/src/main.cpp` resolving pin bottleneck:
     - BME680 (I2C) running on GPIO 13 (SDA) and GPIO 14 (SCL).
-    - 3x HX711 Load Cell modules driven by a shared clock line on GPIO 12 with data lines on GPIO 16 (B1), GPIO 1 (B2), and GPIO 3 (B3).
+    - Default finalized build (`esp32cam_usb_serial`): 1× HX711 load cell on GPIO 16 (DT) and GPIO 12 (SCK), keeping GPIO 1/3 free for UART0 USB Serial (`tools/serial_bridge.py`). Optional Wi-Fi mode (`esp32cam`) supports 3× HX711s on GPIO 16, 1, and 3.
     - OV2640 camera capturing UXGA/SVGA frames and uploading via multipart HTTP to `/upload/composite`.
     - MQTT telemetry (`spoilage/ambient/telemetry`) and per-batch weight publishers (`spoilage/<batch_id>/weight`).
   - PlatformIO configuration (`firmware/platformio.ini`) and Wokwi simulation diagram (`firmware/diagram.json`).

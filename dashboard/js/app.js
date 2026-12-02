@@ -21,10 +21,9 @@ const state = {
   alerts: [],
   batchDetail: null,
   charts: [],
-  simPlaying: false,
-  simSpeed: 10,
-  simTimer: null,
-  simBanana3d: null,
+  vendor: null,
+  notifSettings: null,
+  rotatedToken: null,
 };
 
 // Map batch stage word/num to design-spec 0..3 stage index
@@ -128,26 +127,24 @@ function updateGlobalChrome() {
     btn.classList.toggle("active", btn.getAttribute("data-lang") === window.currentLang);
   });
 
-  const isSimRoute = state.route === "/sim";
-  const navSim = document.getElementById("nav-sim-item");
-  navSim.classList.toggle("hidden", !isSimRoute && state.meta.mode !== "simulation");
-
   document.querySelectorAll(".nav-item").forEach((btn) => {
     const r = btn.getAttribute("data-route");
     btn.classList.toggle("active", state.route === r || (state.route === "/batch" && r === "/"));
   });
 
   const badge = document.getElementById("source-badge");
-  const simBanner = document.getElementById("sim-banner");
-  const modeMap = { recorded: "source_recorded", live: "source_live", simulation: "source_simulation" };
-  badge.textContent = window.t(modeMap[state.meta.mode] || "source_recorded");
-  simBanner.classList.toggle("hidden", state.meta.mode !== "simulation");
+  const biz = state.vendor && state.vendor.business_name ? ` · ${state.vendor.business_name}` : "";
+  badge.textContent = `LIVE WAREHOUSE${biz}`;
 
   const updatedEl = document.getElementById("last-updated-text");
-  const ago = formatTimeAgo(state.meta.last_updated);
-  updatedEl.innerHTML = ago.isOld
-    ? `<span class="stale-warning">⚠ ${window.t("data_old_warning")} (${ago.text})</span>`
-    : ago.text;
+  if (!state.meta.last_updated) {
+    updatedEl.textContent = "No hardware readings yet";
+  } else {
+    const ago = formatTimeAgo(state.meta.last_updated);
+    updatedEl.innerHTML = ago.isOld
+      ? `<span class="stale-warning">⚠ ${window.t("data_old_warning")} (${ago.text})</span>`
+      : ago.text;
+  }
 
   document.getElementById("unread-count").textContent = state.alerts.length;
   applyStageTint();
@@ -202,16 +199,20 @@ function renderRankedListHTML(list) {
     .map((b, idx) => {
       const sm = statusMeta(b.status);
       const selectedClass = b.batch_id === state.selectedBatchId ? "selected" : "";
+      const barPct = b.days_left !== null && b.days_left !== undefined
+        ? Math.max(12, Math.min(100, Math.round((1 - b.days_left / 7.0) * 100)))
+        : 12;
       return `
         <button type="button" class="batch-row ${selectedClass}" data-batch-id="${b.batch_id}">
-          <span class="rank-num">${idx + 1}</span>
+          <span class="rank-num">#${idx + 1}</span>
           <img src="${b.photo_url}" alt="${b.name}" class="thumb-sm">
           <div class="batch-row-info">
             <div class="batch-row-name">${b.name}${renderDataNotesHTML(b)}</div>
             <div class="batch-row-days">${formatDaysShort(b.days_left)}</div>
           </div>
-          <span aria-hidden="true">${renderSparkline(b.weight_trend)}</span>
+          <span class="batch-row-spark" aria-hidden="true">${renderSparkline(b.weight_trend)}</span>
           <span class="status-chip status-${b.status}">${sm.icon} ${sm.label}</span>
+          <span class="row-bar is-${b.status}" style="width:${barPct}%;"></span>
         </button>
       `;
     })
@@ -253,10 +254,15 @@ function renderHome() {
   if (state.ranking.length === 0) {
     return `
       <section class="dash-card">
-        <p class="section-title">${window.t("empty_batches")}</p>
-        <button type="button" class="btnOmbre" id="home-add-empty">
-          <span class="btnOmbre__face">${window.t("btn_add_batch")}</span>
-        </button>
+        <div class="eyebrow">LIVE STORAGE ONBOARDING</div>
+        <h1 class="section-title" style="margin-top:6px;">${window.t("empty_batches")}</h1>
+        <p style="color:var(--muted);margin-bottom:14px;">Register your first crate or pair your ESP32-CAM storage node using your vendor device token.</p>
+        <div class="btn-row">
+          <button type="button" class="btnOmbre" id="home-add-empty">
+            <span class="btnOmbre__face">${window.t("btn_add_batch")}</span>
+          </button>
+          <button type="button" class="pillBtn" id="home-open-settings">Hardware &amp; Alert Settings</button>
+        </div>
       </section>
     `;
   }
@@ -268,9 +274,15 @@ function renderHome() {
         .map(
           (a) => `
         <button type="button" class="alert-item" data-alert-batch="${a.batch_id}">
-          <span aria-hidden="true">${a.type === "sell_today" ? "🔴" : "⚠️"}</span>
+          <span class="alert-icon ${a.type === "sell_today" ? "alert-icon--urgent" : "alert-icon--warn"}" aria-hidden="true">
+            ${
+              a.type === "sell_today"
+                ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4m0 4h.01M10.3 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>`
+                : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>`
+            }
+          </span>
           <span style="flex:1">${a.message}</span>
-          <span style="font-size:13px;color:var(--muted)">${a.time_ago || ""}</span>
+          <span style="font-size:12.5px;color:var(--muted)" class="tabular-nums">${a.time_ago || ""}</span>
         </button>
       `
         )
@@ -296,15 +308,24 @@ function renderHome() {
           <h2 class="section-title">${window.t("storage_room_title")}${state.ambient.is_stale ? `<span class="data-note">${window.t("data_old_warning")}</span>` : ""}</h2>
           <div class="room-strip">
             <div class="room-item">
-              <div class="room-val">🌡 ${state.ambient.temp_c !== null && state.ambient.temp_c !== undefined ? `${state.ambient.temp_c}°C` : "—"}</div>
+              <div class="room-val">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M14 14.76V3.5a2 2 0 0 0-4 0v11.26a4.5 4.5 0 1 0 4 0z"/></svg>
+                <span>${state.ambient.temp_c !== null && state.ambient.temp_c !== undefined ? `${state.ambient.temp_c}°C` : "—"}</span>
+              </div>
               <div class="room-label">${window.t("label_temp")}</div>
             </div>
             <div class="room-item">
-              <div class="room-val">💧 ${state.ambient.rh_pct !== null && state.ambient.rh_pct !== undefined ? `${state.ambient.rh_pct}%` : "—"}</div>
+              <div class="room-val">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                <span>${state.ambient.rh_pct !== null && state.ambient.rh_pct !== undefined ? `${state.ambient.rh_pct}%` : "—"}</span>
+              </div>
               <div class="room-label">${window.t("label_humidity")}</div>
             </div>
             <div class="room-item">
-              <div class="room-val">🍃 ${translateAir(state.ambient.air_quality)}</div>
+              <div class="room-val">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+                <span>${translateAir(state.ambient.air_quality)}</span>
+              </div>
               <div class="room-label">${window.t("label_air")}</div>
             </div>
           </div>
@@ -543,10 +564,16 @@ function renderAlertsPage() {
             const photo = b ? b.photo_url : "/static/assets/banana_stage_4.svg";
             return `
             <button type="button" class="alert-item" data-alert-batch="${a.batch_id}">
-              <span aria-hidden="true">${a.type === "sell_today" ? "🔴" : "⚠️"}</span>
+              <span class="alert-icon ${a.type === "sell_today" ? "alert-icon--urgent" : "alert-icon--warn"}" aria-hidden="true">
+                ${
+                  a.type === "sell_today"
+                    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4m0 4h.01M10.3 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>`
+                    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>`
+                }
+              </span>
               <img src="${photo}" alt="${a.batch_id}" class="thumb-sm">
               <span style="flex:1">${a.message}</span>
-              <span style="font-size:13px;color:var(--muted);">${a.time_ago || ""}</span>
+              <span style="font-size:12.5px;color:var(--muted);" class="tabular-nums">${a.time_ago || ""}</span>
             </button>
           `;
           })
@@ -575,81 +602,69 @@ function renderAlertsPage() {
   `;
 }
 
-function renderSimulationLab() {
-  const sim = window.MOCK_STORE.sim;
-  const top = state.ranking[0];
+function renderSettingsPage() {
+  const s = state.notifSettings || {
+    recipient_email: state.vendor ? state.vendor.email : "",
+    immediate_alerts_enabled: true,
+    rsl_alert_threshold_days: 1.0,
+    cooldown_hours: 6.0,
+    daily_digest_enabled: true,
+    daily_digest_hour_utc: 2,
+  };
 
   return `
-    <div class="sim-grid">
+    <div style="display:grid;gap:16px;">
       <section class="dash-card">
-        <h1 class="section-title">${window.t("sim_title")}</h1>
-        <p style="color:var(--muted);margin-bottom:16px;">${window.t("sim_subtitle")}</p>
-
-        <div class="btn-row" style="margin-bottom:16px;">
-          <button type="button" class="btnOmbre" id="sim-play-btn">
-            <span class="btnOmbre__face">${state.simPlaying ? window.t("sim_pause") : window.t("sim_play")}</span>
-          </button>
-          <div class="chip-row" style="margin-bottom:0;">
-            <button type="button" class="chip ${state.simSpeed === 1 ? "active" : ""}" data-speed="1">1x</button>
-            <button type="button" class="chip ${state.simSpeed === 10 ? "active" : ""}" data-speed="10">10x</button>
-            <button type="button" class="chip ${state.simSpeed === 100 ? "active" : ""}" data-speed="100">100x</button>
-          </div>
-        </div>
-
-        <div class="form-field" style="margin-bottom:14px;">
-          <label for="sim-day-slider">${window.t("sim_day_scrubber")}: <strong id="sim-day-label">${window.t("sim_day_val", { day: sim.day })}</strong></label>
-          <input type="range" id="sim-day-slider" min="0" max="10" step="0.5" value="${sim.day}">
-        </div>
-
-        <div class="home-split" style="margin-bottom:14px;">
+        <h1 class="section-title">Email Alert Rules (Hybrid)</h1>
+        <p style="color:var(--muted);margin-bottom:14px;">Customize immediate spoilage alerts and your daily Sell-First inventory digest.</p>
+        <form id="settings-notif-form" style="display:grid;gap:12px;max-width:520px;">
           <div class="form-field">
-            <label for="sim-temp-slider">${window.t("label_temp")}: <strong id="sim-temp-label">${sim.temp_c}°C</strong></label>
-            <input type="range" id="sim-temp-slider" min="15" max="40" step="1" value="${sim.temp_c}">
+            <label for="s-recipient">Alert Recipient Email</label>
+            <input id="s-recipient" type="email" required value="${s.recipient_email || ""}">
           </div>
-          <div class="form-field">
-            <label for="sim-rh-slider">${window.t("label_humidity")}: <strong id="sim-rh-label">${sim.rh_pct}%</strong></label>
-            <input type="range" id="sim-rh-slider" min="30" max="95" step="1" value="${sim.rh_pct}">
-          </div>
-        </div>
-
-        <div style="border-top:1px solid var(--card-border);padding-top:12px;">
-          <div class="btn-row" style="align-items:flex-end;margin-top:0;">
-            <div class="form-field" style="flex:1;min-width:140px;">
-              <label for="sim-ref-select">${window.t("sim_ref_sample")}</label>
-              <select id="sim-ref-select">
-                <option value="Ref-Cavendish">Cavendish (Fast)</option>
-                <option value="Ref-Robusta">Robusta (Medium)</option>
-                <option value="Ref-GrandNaine">Grand Naine (Firm)</option>
-              </select>
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="s-immediate" ${s.immediate_alerts_enabled ? "checked" : ""} style="width:18px;height:18px;">
+            <span>Send immediate alert when batch shelf life drops below threshold</span>
+          </label>
+          <div class="home-split">
+            <div class="form-field">
+              <label for="s-threshold">Trigger Threshold (days)</label>
+              <input id="s-threshold" type="number" step="0.5" min="0.5" max="7" value="${s.rsl_alert_threshold_days}">
             </div>
-            <div class="form-field" style="width:130px;">
-              <label for="sim-offset-input">${window.t("sim_start_offset")}</label>
-              <input id="sim-offset-input" type="number" min="0" max="8" value="1">
+            <div class="form-field">
+              <label for="s-cooldown">Alert Cooldown (hours)</label>
+              <input id="s-cooldown" type="number" step="0.5" min="0.5" max="72" value="${s.cooldown_hours}">
             </div>
-            <button type="button" class="pillBtn" id="sim-add-virtual-btn">${window.t("sim_btn_add")}</button>
           </div>
-        </div>
-
-        <div class="btn-row" style="margin-top:16px;">
-          <button type="button" class="pillBtn" id="sim-reset-btn">${window.t("sim_btn_reset")}</button>
-          <button type="button" class="pillBtn" id="sim-switch-recorded-btn">${window.t("sim_btn_recorded")}</button>
-        </div>
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="s-digest" ${s.daily_digest_enabled ? "checked" : ""} style="width:18px;height:18px;">
+            <span>Send Daily Sell-First Summary Digest</span>
+          </label>
+          <div class="form-field" style="max-width:220px;">
+            <label for="s-digest-hour">Daily Digest Hour (UTC 0–23)</label>
+            <input id="s-digest-hour" type="number" min="0" max="23" value="${s.daily_digest_hour_utc}">
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btnOmbre"><span class="btnOmbre__face">Save Alert Rules</span></button>
+            <span id="settings-saved-msg" style="color:var(--fine);font-weight:500;"></span>
+          </div>
+        </form>
       </section>
 
-      <!-- Desktop Only: 3D Banana Hand bound to selected batch's simulated stage -->
-      <section class="dash-card sim-3d-card">
-        <canvas id="sim-banana-canvas" width="320" height="320"></canvas>
-        <div style="font-size:14px;color:var(--muted);margin-top:8px;">
-          ${top ? `${top.name}: ${stageDisplayWord(top.stage)}` : ""}
-        </div>
-      </section>
-    </div>
-
-    <div id="sim-mirror">
-      ${top ? renderHeroCardHTML(top) : ""}
       <section class="dash-card">
-        <h2 class="section-title">${window.t("your_batches_title")}</h2>
-        <div class="batch-list" id="sim-batch-list">${renderRankedListHTML(state.ranking)}</div>
+        <h2 class="section-title">Hardware Node Pairing (X-Device-Token)</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Point your ESP32-CAM or edge script at <code>/api/v1/ingest/*</code> with header <code>X-Device-Token</code>.</p>
+        <div class="btn-row">
+          <button type="button" class="pillBtn" id="btn-rotate-token">Rotate Device Token</button>
+        </div>
+        ${
+          state.rotatedToken
+            ? `<div style="margin-top:12px;padding:12px;border-radius:12px;background:var(--cream);border:1px solid var(--card-border);word-break:break-all;">
+                 <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">New X-Device-Token (shown once):</div>
+                 <code>${state.rotatedToken}</code>
+               </div>`
+            : ""
+        }
       </section>
     </div>
   `;
@@ -674,9 +689,9 @@ function renderView(animate = false) {
   } else if (state.route === "/alerts") {
     container.innerHTML = renderAlertsPage();
     bindAlertsEvents();
-  } else if (state.route === "/sim") {
-    container.innerHTML = renderSimulationLab();
-    bindSimEvents();
+  } else if (state.route === "/settings") {
+    container.innerHTML = renderSettingsPage();
+    bindSettingsEvents();
   }
 
   if (animate) animateCardsEnter(container);
@@ -718,6 +733,9 @@ function bindHomeEvents() {
       navigate("/batches");
     });
   }
+
+  const openSettings = document.getElementById("home-open-settings");
+  if (openSettings) openSettings.addEventListener("click", () => navigate("/settings"));
 
   document.querySelectorAll("[data-alert-batch]").forEach((el) => {
     el.addEventListener("click", () => navigate(`/batch/${el.getAttribute("data-alert-batch")}`));
@@ -840,119 +858,32 @@ function bindAlertsEvents() {
   });
 }
 
-async function initSimBanana3D() {
-  if (window.innerWidth < 1024) return;
-  const canvas = document.getElementById("sim-banana-canvas");
-  if (!canvas) return;
-  try {
-    const { createBananaScene } = await import("/shared/banana3d.js");
-    state.simBanana3d = createBananaScene(canvas, { width: 320 });
-    state.simBanana3d.resize(300);
-    const top = state.ranking[0];
-    const r = top ? stageToIndex(top.stage, top.stage_num) : 0;
-    state.simBanana3d.setRipeness(r);
-    state.simBanana3d.render();
-  } catch (e) {
-    console.warn("3D preview unavailable:", e);
-  }
-}
-
-async function updateSimResultsInPlace() {
-  state.ranking = await window.API.getRanking("active");
-  state.ambient = await window.API.getAmbient();
-  state.meta = await window.API.getMeta();
-  updateGlobalChrome();
-
-  const mirrorEl = document.getElementById("sim-mirror");
-  const listEl = document.getElementById("sim-batch-list");
-  if (mirrorEl && listEl) {
-    animateRankReorder(listEl, () => {
-      const top = state.ranking[0];
-      mirrorEl.innerHTML = `
-        ${top ? renderHeroCardHTML(top) : ""}
-        <section class="dash-card">
-          <h2 class="section-title">${window.t("your_batches_title")}</h2>
-          <div class="batch-list" id="sim-batch-list">${renderRankedListHTML(state.ranking)}</div>
-        </section>
-      `;
+function bindSettingsEvents() {
+  const form = document.getElementById("settings-notif-form");
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      state.notifSettings = await window.API.updateNotificationSettings({
+        recipient_email: document.getElementById("s-recipient").value,
+        immediate_alerts_enabled: document.getElementById("s-immediate").checked,
+        rsl_alert_threshold_days: Number(document.getElementById("s-threshold").value),
+        cooldown_hours: Number(document.getElementById("s-cooldown").value),
+        daily_digest_enabled: document.getElementById("s-digest").checked,
+        daily_digest_hour_utc: Number(document.getElementById("s-digest-hour").value),
+      });
+      const msg = document.getElementById("settings-saved-msg");
+      if (msg) msg.textContent = "Saved";
     });
   }
 
-  if (state.simBanana3d && state.ranking[0]) {
-    const r = stageToIndex(state.ranking[0].stage, state.ranking[0].stage_num);
-    state.simBanana3d.setRipeness(r);
-    state.simBanana3d.render();
-  }
-}
-
-function bindSimEvents() {
-  initSimBanana3D();
-
-  const applyUpdate = async () => {
-    const day = Number(document.getElementById("sim-day-slider").value);
-    const temp_c = Number(document.getElementById("sim-temp-slider").value);
-    const rh_pct = Number(document.getElementById("sim-rh-slider").value);
-    document.getElementById("sim-day-label").textContent = window.t("sim_day_val", { day });
-    document.getElementById("sim-temp-label").textContent = `${temp_c}°C`;
-    document.getElementById("sim-rh-label").textContent = `${rh_pct}%`;
-
-    await window.API.simControl({ play: state.simPlaying, speed: state.simSpeed, day, temp_c, rh_pct });
-    await updateSimResultsInPlace();
-  };
-
-  document.getElementById("sim-day-slider").addEventListener("input", applyUpdate);
-  document.getElementById("sim-temp-slider").addEventListener("input", applyUpdate);
-  document.getElementById("sim-rh-slider").addEventListener("input", applyUpdate);
-
-  document.getElementById("sim-play-btn").addEventListener("click", () => {
-    state.simPlaying = !state.simPlaying;
-    clearInterval(state.simTimer);
-    if (state.simPlaying) {
-      const ms = state.simSpeed === 100 ? 400 : state.simSpeed === 10 ? 900 : 2000;
-      state.simTimer = setInterval(() => {
-        const slider = document.getElementById("sim-day-slider");
-        if (!slider) return;
-        let next = Number(slider.value) + 0.5;
-        if (next > 10) next = 0;
-        slider.value = String(next);
-        applyUpdate();
-      }, ms);
-    }
-    document.querySelector("#sim-play-btn .btnOmbre__face").textContent = state.simPlaying
-      ? window.t("sim_pause")
-      : window.t("sim_play");
-  });
-
-  document.querySelectorAll("[data-speed]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.simSpeed = Number(btn.getAttribute("data-speed"));
-      document.querySelectorAll("[data-speed]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
+  const rotateBtn = document.getElementById("btn-rotate-token");
+  if (rotateBtn) {
+    rotateBtn.addEventListener("click", async () => {
+      const res = await window.API.rotateDeviceToken();
+      state.rotatedToken = res.device_token;
+      renderView(false);
     });
-  });
-
-  document.getElementById("sim-add-virtual-btn").addEventListener("click", async () => {
-    const refId = document.getElementById("sim-ref-select").value;
-    const offset = Number(document.getElementById("sim-offset-input").value || 0);
-    await window.API.simAddVirtualBatch(refId, offset);
-    await updateSimResultsInPlace();
-  });
-
-  document.getElementById("sim-reset-btn").addEventListener("click", async () => {
-    state.simPlaying = false;
-    clearInterval(state.simTimer);
-    document.getElementById("sim-day-slider").value = "0";
-    document.getElementById("sim-temp-slider").value = "27";
-    document.getElementById("sim-rh-slider").value = "68";
-    await applyUpdate();
-  });
-
-  document.getElementById("sim-switch-recorded-btn").addEventListener("click", async () => {
-    state.simPlaying = false;
-    clearInterval(state.simTimer);
-    await window.API.switchMode("recorded");
-    navigate("/");
-  });
+  }
 }
 
 // --- Hash Router ---
@@ -964,8 +895,11 @@ async function handleHashRoute() {
     state.selectedBatchId = id;
     state.selectedPhotoIdx = -1;
     state.batchDetail = await window.API.getBatchDetail(id);
-  } else if (raw === "/batches" || raw === "/alerts" || raw === "/sim") {
+  } else if (raw === "/batches" || raw === "/alerts" || raw === "/settings") {
     state.route = raw;
+    if (raw === "/settings" && !state.notifSettings) {
+      state.notifSettings = await window.API.getNotificationSettings();
+    }
   } else {
     state.route = "/";
   }
@@ -982,6 +916,12 @@ window.addEventListener("hashchange", handleHashRoute);
 document.addEventListener("DOMContentLoaded", async () => {
   animateHeaderEnter(document.getElementById("dash-header"));
 
+  try {
+    state.vendor = await window.API.getMe();
+  } catch (_) {
+    return;
+  }
+
   document.querySelectorAll(".lang-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       window.setLanguage(btn.getAttribute("data-lang"));
@@ -995,6 +935,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.getElementById("btn-bell").addEventListener("click", () => navigate("/alerts"));
+  const logoutBtn = document.getElementById("btn-logout");
+  if (logoutBtn) logoutBtn.addEventListener("click", () => window.API.logout());
 
   await refreshData(false);
   await handleHashRoute();

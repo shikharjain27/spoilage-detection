@@ -2,30 +2,35 @@
  * ESP32-CAM Smart Agricultural Sensor & Edge Camera Node
  * Project: Post-Harvest Spoilage Prediction & Sell-First Advisor
  *
- * Hardware Pinout Allocation:
+ * Finalized Hardware Pinout (Default env: esp32cam_usb_serial — Single-Batch USB Serial):
  * - I2C Bus (BME680 Ambient Sensor): SDA on GPIO 13, SCL on GPIO 14
- * - Load Cells (HX711 x3):
- *     Shared Clock (SCK): GPIO 12
- *     Data Out 1 (Batch B1): GPIO 16
- *     Data Out 2 (Batch B2): GPIO 1 (U0TXD after boot)
- *     Data Out 3 (Batch B3): GPIO 3 (U0RXD after boot)
+ * - Load Cell (1x HX711, Batch B1):
+ *     Clock (SCK): GPIO 12
+ *     Data Out (DT): GPIO 16
+ * - UART0 USB Serial Bridge (via USB-to-TTL): GPIO 1 (U0TXD), GPIO 3 (U0RXD)
  * - Camera (OV2640): Standard AI-Thinker DVP Pinout
  *
- * Protocols:
+ * Optional Legacy/Multi-Batch Wi-Fi Mode (env: esp32cam, without TRANSPORT_USB_SERIAL):
+ * - Adds Load Cell B2 on GPIO 1 and B3 on GPIO 3 (shared SCK on GPIO 12)
  * - MQTT: Publishes telemetry & weights to Mosquitto broker
  * - HTTP: Uploads wide composite JPEG frames to /upload/composite
  */
 
 #include <Arduino.h>
-#include <WiFi.h>
 #include <Wire.h>
-#include <PubSubClient.h>
 #include <ArduinoJson.h>
-#include <HTTPClient.h>
 #include "esp_camera.h"
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BME680.h>
 #include "HX711.h"
+
+#ifdef TRANSPORT_USB_SERIAL
+#include "mbedtls/base64.h"
+#else
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <HTTPClient.h>
+#endif
 
 // --- Wi-Fi & Server Credentials ---
 const char* WIFI_SSID     = "Your_WiFi_SSID";
@@ -62,13 +67,17 @@ const char* SERVER_UPLOAD = "http://192.168.1.100:8000/upload/composite";
 #define PCLK_GPIO_NUM     22
 
 // --- Peripherals ---
+#ifndef TRANSPORT_USB_SERIAL
 WiFiClient espClient;
 PubSubClient mqttClient(espClient);
+#endif
 Adafruit_BME680 bme(&Wire);
 
 HX711 scaleB1;
+#ifndef TRANSPORT_USB_SERIAL
 HX711 scaleB2;
 HX711 scaleB3;
+#endif
 
 // Calibration factors (Counts per gram - calibrated via test weights)
 float CALIBRATION_B1 = 420.0;
@@ -77,10 +86,14 @@ float CALIBRATION_B3 = 420.0;
 
 // Timing counters
 unsigned long lastTelemetryTime = 0;
+#ifdef TRANSPORT_USB_SERIAL
+const unsigned long TELEMETRY_INTERVAL_MS = 1000;   // 1 Hz live serial telemetry
+const unsigned long IMAGE_INTERVAL_MS     = 15000;  // 15s serial JPEG snapshot (or CAPTURE cmd)
+#else
 const unsigned long TELEMETRY_INTERVAL_MS = 60000;  // 1 minute
-
+const unsigned long IMAGE_INTERVAL_MS     = 3600000;    // 1 hour (or triggered)
+#endif
 unsigned long lastImageTime = 0;
-const unsigned long IMAGE_INTERVAL_MS = 3600000;    // 1 hour (or triggered)
 
 // --- Function Declarations ---
 void initCamera();
@@ -92,19 +105,41 @@ void publishBatchWeights();
 void captureAndUploadFrame();
 
 void setup() {
-    // Note: Serial is available before re-purposing GPIO 1 and 3
+    // Note: Serial is available before re-purposing GPIO 1 and 3 in Wi-Fi multi-batch mode
     Serial.begin(115200);
     delay(1000);
     Serial.println("\n[NODE] Booting Smart Post-Harvest Node...");
 
+#ifndef TRANSPORT_USB_SERIAL
     connectWiFi();
+    mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
+#endif
     initCamera();
     initSensors();
-
-    mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
 }
 
 void loop() {
+#ifdef TRANSPORT_USB_SERIAL
+    // Handle on-demand CAPTURE command from Ubuntu Python serial bridge
+    if (Serial.available()) {
+        String cmd = Serial.readStringUntil('\n');
+        cmd.trim();
+        if (cmd.equalsIgnoreCase("CAPTURE")) {
+            captureAndUploadFrame();
+        }
+    }
+
+    unsigned long now = millis();
+    if (now - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
+        lastTelemetryTime = now;
+        publishAmbientTelemetry();
+    }
+    if (now - lastImageTime >= IMAGE_INTERVAL_MS) {
+        lastImageTime = now;
+        captureAndUploadFrame();
+    }
+    delay(50);
+#else
     if (WiFi.status() != WL_CONNECTED) {
         connectWiFi();
     }
@@ -130,6 +165,7 @@ void loop() {
     }
 
     delay(100);
+#endif
 }
 
 // --- Subsystem Initializations ---
@@ -157,7 +193,12 @@ void initCamera() {
     config.xclk_freq_hz = 20000000;
     config.pixel_format = PIXFORMAT_JPEG;
 
-    // Use SVGA (800x600) or UXGA (1600x1200) depending on PSRAM
+    // Use SVGA (800x600) or UXGA (1600x1200) depending on PSRAM & transport
+#ifdef TRANSPORT_USB_SERIAL
+    config.frame_size   = FRAMESIZE_SVGA;
+    config.jpeg_quality = 14;
+    config.fb_count     = 1;
+#else
     if (psramFound()) {
         config.frame_size   = FRAMESIZE_UXGA;
         config.jpeg_quality = 10;
@@ -167,6 +208,7 @@ void initCamera() {
         config.jpeg_quality = 12;
         config.fb_count     = 1;
     }
+#endif
 
     esp_err_t err = esp_camera_init(&config);
     if (err != ESP_OK) {
@@ -192,11 +234,14 @@ void initSensors() {
         Serial.println("[BME] BME680 initialized.");
     }
 
-    // 3. Initialize Load Cells with shared clock line
+    // 3. Initialize Load Cell(s)
     scaleB1.begin(HX711_DOUT_B1, HX711_SHARED_SCK);
     scaleB1.set_scale(CALIBRATION_B1);
     scaleB1.tare();
 
+#ifdef TRANSPORT_USB_SERIAL
+    Serial.println("[HX711] Single-batch load cell B1 initialized (GPIO 1/3 free for USB Serial).");
+#else
     scaleB2.begin(HX711_DOUT_B2, HX711_SHARED_SCK);
     scaleB2.set_scale(CALIBRATION_B2);
     scaleB2.tare();
@@ -206,7 +251,10 @@ void initSensors() {
     scaleB3.tare();
 
     Serial.println("[HX711] 3-Batch Load Cells initialized.");
+#endif
 }
+
+#ifndef TRANSPORT_USB_SERIAL
 
 void connectWiFi() {
     if (WiFi.status() == WL_CONNECTED) return;
@@ -240,6 +288,7 @@ void reconnectMQTT() {
         }
     }
 }
+#endif
 
 // --- Data Transmission Routines ---
 
@@ -249,6 +298,20 @@ void publishAmbientTelemetry() {
         return;
     }
 
+#ifdef TRANSPORT_USB_SERIAL
+    float weight = scaleB1.is_ready() ? scaleB1.get_units(5) : 0.0;
+    if (weight < 0) weight = 0.0;
+
+    StaticJsonDocument<256> doc;
+    doc["type"]        = "telemetry";
+    doc["temp_c"]      = round(bme.temperature * 100.0) / 100.0;
+    doc["rh_pct"]      = round(bme.humidity * 100.0) / 100.0;
+    doc["gas_res_ohm"] = (long)bme.gas_resistance;
+    doc["weight_g"]    = round(weight * 10.0) / 10.0;
+
+    serializeJson(doc, Serial);
+    Serial.println();
+#else
     StaticJsonDocument<200> doc;
     // Format timestamp or leave ISO generation to server
     doc["ts"]          = "2026-10-05T10:30:00Z";
@@ -260,8 +323,10 @@ void publishAmbientTelemetry() {
     serializeJson(doc, buffer);
     mqttClient.publish("spoilage/ambient/telemetry", buffer);
     Serial.printf("[MQTT -> Ambient]: %s\n", buffer);
+#endif
 }
 
+#ifndef TRANSPORT_USB_SERIAL
 void publishBatchWeight(const char* batchId, HX711& scale) {
     float weight = scale.is_ready() ? scale.get_units(5) : 0.0;
     if (weight < 0) weight = 0.0;
@@ -285,15 +350,30 @@ void publishBatchWeights() {
     publishBatchWeight("B2", scaleB2);
     publishBatchWeight("B3", scaleB3);
 }
+#endif
 
 void captureAndUploadFrame() {
-    Serial.println("[CAM] Capturing composite frame...");
     camera_fb_t* fb = esp_camera_fb_get();
     if (!fb) {
         Serial.println("[CAM] Camera capture failed!");
         return;
     }
 
+#ifdef TRANSPORT_USB_SERIAL
+    size_t b64MaxLen = ((fb->len + 2) / 3) * 4 + 4;
+    uint8_t* b64Buf = (uint8_t*)malloc(b64MaxLen);
+    if (b64Buf) {
+        size_t outLen = 0;
+        if (mbedtls_base64_encode(b64Buf, b64MaxLen, &outLen, fb->buf, fb->len) == 0) {
+            b64Buf[outLen] = '\0';
+            Serial.print("{\"type\":\"image\",\"encoding\":\"base64\",\"format\":\"jpeg\",\"data\":\"");
+            Serial.print((const char*)b64Buf);
+            Serial.println("\"}");
+        }
+        free(b64Buf);
+    }
+#else
+    Serial.println("[CAM] Capturing composite frame...");
     if (WiFi.status() == WL_CONNECTED) {
         HTTPClient http;
         http.begin(SERVER_UPLOAD);
@@ -318,6 +398,7 @@ void captureAndUploadFrame() {
         }
         http.end();
     }
+#endif
 
     esp_camera_fb_return(fb);
 }

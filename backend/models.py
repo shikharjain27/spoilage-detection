@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy import (
+    Boolean,
     Column,
     Integer,
     String,
@@ -21,11 +22,49 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class Vendor(Base):
+    """Registered vendor workspace account for Core Product."""
+    __tablename__ = "vendors"
+
+    id = Column(String(36), primary_key=True, index=True)
+    email = Column(String(256), unique=True, nullable=False, index=True)
+    password_hash = Column(String(256), nullable=False)
+    business_name = Column(String(128), nullable=False)
+    device_token_hash = Column(String(128), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    batches = relationship("Batch", back_populates="vendor", cascade="all, delete-orphan")
+    notification_rule = relationship(
+        "VendorNotificationRule",
+        back_populates="vendor",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+
+class VendorNotificationRule(Base):
+    """Per-vendor configurable Hybrid email alert & daily digest rules."""
+    __tablename__ = "vendor_notification_rules"
+
+    vendor_id = Column(String(36), ForeignKey("vendors.id", ondelete="CASCADE"), primary_key=True)
+    recipient_email = Column(String(256), nullable=False)
+    immediate_alerts_enabled = Column(Boolean, default=True, nullable=False)
+    rsl_alert_threshold_days = Column(Float, default=1.0, nullable=False)
+    cooldown_hours = Column(Float, default=6.0, nullable=False)
+    daily_digest_enabled = Column(Boolean, default=True, nullable=False)
+    daily_digest_hour_utc = Column(Integer, default=2, nullable=False)
+    last_digest_sent_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    vendor = relationship("Vendor", back_populates="notification_rule")
+
+
 class Batch(Base):
     """Monitored produce batch metadata (e.g. Batch B1, B2)."""
     __tablename__ = "batches"
 
-    id = Column(String(32), primary_key=True, index=True)  # e.g., "B1", "B2"
+    id = Column(String(64), primary_key=True, index=True)
+    vendor_id = Column(String(36), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=True, index=True)
     name = Column(String(128), nullable=False)  # e.g., "Cavendish Cluster A"
     initial_weight_g = Column(Float, nullable=False)
     source_type = Column(String(16), default="simulated", nullable=False)  # "live", "simulated", "recorded"
@@ -33,6 +72,7 @@ class Batch(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships
+    vendor = relationship("Vendor", back_populates="batches")
     weight_readings = relationship("WeightReading", back_populates="batch", cascade="all, delete-orphan")
     vision_assessments = relationship("VisionAssessment", back_populates="batch", cascade="all, delete-orphan")
     predictions = relationship("Prediction", back_populates="batch", cascade="all, delete-orphan")
@@ -44,6 +84,7 @@ class AmbientTelemetry(Base):
     __tablename__ = "ambient_telemetry"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    vendor_id = Column(String(36), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=True, index=True)
     ts = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     temp_c = Column(Float, nullable=False)
     rh_pct = Column(Float, nullable=False)
@@ -53,6 +94,7 @@ class AmbientTelemetry(Base):
 
     __table_args__ = (
         Index("idx_ambient_ts", "ts"),
+        Index("idx_ambient_vendor_ts", "vendor_id", "ts"),
     )
 
 
@@ -121,6 +163,7 @@ class GasBaselineState(Base):
     __tablename__ = "gas_baseline_state"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    vendor_id = Column(String(36), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=True, index=True)
     baseline_ohm = Column(Float, nullable=True)
     baseline_source = Column(String(64), default="burnin_fallback_uncalibrated", nullable=False)
     reset_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
@@ -132,7 +175,8 @@ class NotificationLog(Base):
     __tablename__ = "notification_logs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    batch_id = Column(String(32), ForeignKey("batches.id", ondelete="CASCADE"), nullable=True, index=True)
+    vendor_id = Column(String(36), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=True, index=True)
+    batch_id = Column(String(64), ForeignKey("batches.id", ondelete="CASCADE"), nullable=True, index=True)
     ts = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     urgency_level = Column(String(16), nullable=False)  # CRITICAL, WARNING, INFO
     subject = Column(String(256), nullable=False)

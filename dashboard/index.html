@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/theme.css">
   <link rel="stylesheet" href="/landing/landing.css">
 
   <!-- Three.js 0.160.0 ES Module Import Map -->
@@ -64,14 +64,14 @@
 
     <nav class="nav-center" aria-label="Section navigation">
       <a href="#story" class="nav-link">How it works</a>
-      <button type="button" class="nav-link nav-link--btn" id="nav-cycle-stage">Ripeness stages</button>
-      <a href="/app.html#/sim" class="nav-link" id="btn-demo-mode">Simulation Lab</a>
+      <a href="/demo/hardware" class="nav-link" id="nav-demo-hardware">Live Hardware</a>
+      <a href="/demo/sim" class="nav-link" id="btn-demo-mode">Simulation</a>
     </nav>
 
     <div class="droite">
-      <a href="/app.html#/sim" class="pillBtn pillBtn--glass nav-mobile-demo">Demo</a>
-      <a href="/app.html" class="pillBtn pillBtn--ink pillBtn--cta" id="btn-open-dashboard">
-        <span>Open dashboard</span>
+      <a href="/demo/sim" class="pillBtn pillBtn--glass nav-mobile-demo">Demo</a>
+      <a href="/login" class="pillBtn pillBtn--ink pillBtn--cta" id="btn-open-dashboard">
+        <span>Vendor login</span>
         <span class="cta-disc" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
@@ -122,16 +122,19 @@
           </p>
 
           <div class="hero-actions hero-reveal" style="--delay: 0.34s">
-            <a href="/app.html" class="pillBtn pillBtn--ink pillBtn--lg">
-              <span>Open dashboard</span>
+            <a href="/login" class="pillBtn pillBtn--ink pillBtn--lg">
+              <span>Vendor login</span>
               <span class="cta-disc" aria-hidden="true">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
                 </svg>
               </span>
             </a>
-            <a href="/app.html#/sim" class="pillBtn pillBtn--glass pillBtn--lg">
-              <span>Launch Simulation Lab</span>
+            <a href="/demo/hardware" class="pillBtn pillBtn--glass pillBtn--lg">
+              <span>Live Hardware Tester</span>
+            </a>
+            <a href="/demo/sim" class="pillBtn pillBtn--glass pillBtn--lg">
+              <span>End-to-End Simulation</span>
             </a>
           </div>
         </div>
@@ -216,13 +219,36 @@
                 <span>Sees every batch</span>
               </div>
               <div class="bas">
-                <p>A camera checks peel colour and speckle spread across every crate, every few hours.</p>
-                <svg viewBox="0 0 200 200" aria-hidden="true">
-                  <path d="M76 64 l8 -14 h32 l8 14" fill="currentColor"/>
-                  <rect x="36" y="64" width="128" height="88" rx="16" fill="currentColor"/>
-                  <circle cx="100" cy="108" r="26" fill="#FFFFFF"/>
-                  <circle class="icon-blink" cx="100" cy="108" r="12" fill="currentColor"/>
-                </svg>
+                <div class="card-sensor-row">
+                  <span class="card-sensor-pill">
+                    <span class="sensor-dot" aria-hidden="true"></span>
+                    <span>ESP32-CAM · OV2640</span>
+                  </span>
+                  <span class="mono-label card-weight-tag">20% FUSION</span>
+                </div>
+                <p>Classifies peel colour and sugar-spotting across 7 commercial ripening stages every few hours.</p>
+                <div class="card-visual-wrap">
+                  <svg viewBox="0 0 200 140" aria-hidden="true">
+                    <path d="M76 34 l8 -14 h32 l8 14" fill="currentColor"/>
+                    <rect x="36" y="34" width="128" height="86" rx="16" fill="currentColor"/>
+                    <circle cx="100" cy="77" r="25" fill="#FFFFFF"/>
+                    <circle class="icon-blink" cx="100" cy="77" r="11" fill="currentColor"/>
+                  </svg>
+                </div>
+                <div class="card-specs">
+                  <div class="card-spec-cell">
+                    <span class="spec-k">MODEL</span>
+                    <span class="spec-v">RF 7-Stage</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">FALLBACK</span>
+                    <span class="spec-v">HSV Peel</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">STALE AT</span>
+                    <span class="spec-v">4.0 hrs</span>
+                  </div>
+                </div>
               </div>
             </article>
           </div>
@@ -237,12 +263,35 @@
                 <span>Weighs the loss</span>
               </div>
               <div class="bas">
-                <p>Bananas lose moisture as respiration speeds up. Load cells track it quietly.</p>
-                <svg viewBox="0 0 200 200" aria-hidden="true">
-                  <path d="M44 120 a56 56 0 0 1 112 0" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
-                  <rect x="60" y="128" width="80" height="22" rx="8" fill="currentColor"/>
-                  <path class="icon-wig" d="M100 120 L124 84" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-                </svg>
+                <div class="card-sensor-row">
+                  <span class="card-sensor-pill">
+                    <span class="sensor-dot" aria-hidden="true"></span>
+                    <span>HX711 · LOAD CELL</span>
+                  </span>
+                  <span class="mono-label card-weight-tag">20% FUSION</span>
+                </div>
+                <p>24-bit strain-gauge scales track daily moisture loss velocity as respiration accelerates.</p>
+                <div class="card-visual-wrap">
+                  <svg viewBox="0 0 200 140" aria-hidden="true">
+                    <path d="M44 96 a56 56 0 0 1 112 0" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+                    <rect x="60" y="104" width="80" height="22" rx="8" fill="currentColor"/>
+                    <path class="icon-wig" d="M100 96 L124 60" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="card-specs">
+                  <div class="card-spec-cell">
+                    <span class="spec-k">GPIO BUS</span>
+                    <span class="spec-v">SCK 12 · DT 16</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">NOMINAL</span>
+                    <span class="spec-v">&lt; 1.5%/day</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">TARE GUARD</span>
+                    <span class="spec-v">−20 g clamp</span>
+                  </div>
+                </div>
               </div>
             </article>
           </div>
@@ -257,14 +306,37 @@
                 <span>Reads the room</span>
               </div>
               <div class="bas">
-                <p>Temperature, humidity, and volatile air quality captured in one continuous glance.</p>
-                <svg viewBox="0 0 200 200" aria-hidden="true">
-                  <rect x="86" y="30" width="28" height="100" rx="14" fill="none" stroke="currentColor" stroke-width="6"/>
-                  <circle cx="100" cy="146" r="24" fill="currentColor"/>
-                  <rect x="94" y="70" width="12" height="64" rx="6" fill="currentColor"/>
-                  <path class="icon-bob-1" d="M150 70 c-10 14 -10 26 0 26 s10 -12 0 -26z" fill="currentColor"/>
-                  <path class="icon-bob-2" d="M162 104 c-7 10 -7 18 0 18 s7 -8 0 -18z" fill="currentColor"/>
-                </svg>
+                <div class="card-sensor-row">
+                  <span class="card-sensor-pill">
+                    <span class="sensor-dot" aria-hidden="true"></span>
+                    <span>BOSCH BME680 · I2C</span>
+                  </span>
+                  <span class="mono-label card-weight-tag">60% FUSION</span>
+                </div>
+                <p>Measures room heat (Q10 decay), relative humidity stress, and MOX VOC gas resistance.</p>
+                <div class="card-visual-wrap">
+                  <svg viewBox="0 0 200 140" aria-hidden="true">
+                    <rect x="86" y="14" width="26" height="82" rx="13" fill="none" stroke="currentColor" stroke-width="6"/>
+                    <circle cx="99" cy="110" r="21" fill="currentColor"/>
+                    <rect x="93" y="48" width="12" height="54" rx="6" fill="currentColor"/>
+                    <path class="icon-bob-1" d="M144 46 c-9 13 -9 24 0 24 s9 -11 0 -24z" fill="currentColor"/>
+                    <path class="icon-bob-2" d="M157 78 c-6 9 -6 17 0 17 s6 -8 0 -17z" fill="currentColor"/>
+                  </svg>
+                </div>
+                <div class="card-specs">
+                  <div class="card-spec-cell">
+                    <span class="spec-k">TEMP (25%)</span>
+                    <span class="spec-v">Q10 · &lt;12°C</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">RH (20%)</span>
+                    <span class="spec-v">80–90% opt</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">VOC (15%)</span>
+                    <span class="spec-v">Rs/R0 base</span>
+                  </div>
+                </div>
               </div>
             </article>
           </div>
@@ -273,19 +345,50 @@
         <!-- Step 4: Card 4 (100 deg) -->
         <div class="cercle" style="transform: rotate(100deg);">
           <div class="etape etapeBenefice">
-            <article class="data">
+            <article class="data data--fusion">
               <div class="haut">
                 <span class="card-idx">04</span>
-                <span>Ranks by days left</span>
+                <span>Fuses &amp; ranks first</span>
               </div>
               <div class="bas">
-                <p>One calm daily answer: sell this batch first before margin turns to waste.</p>
-                <svg viewBox="0 0 200 200" aria-hidden="true">
-                  <rect class="icon-rise-1" x="52" y="96" width="28" height="64" rx="8" fill="currentColor" opacity="0.55"/>
-                  <rect class="icon-rise-2" x="92" y="60" width="28" height="100" rx="8" fill="currentColor" opacity="0.55"/>
-                  <rect class="icon-rise-3" x="132" y="20" width="28" height="140" rx="8" fill="currentColor"/>
-                  <path d="M138 90 l10 10 20 -24" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
+                <div class="card-sensor-row">
+                  <span class="card-sensor-pill">
+                    <span class="sensor-dot" aria-hidden="true"></span>
+                    <span>XAI FUSION ENGINE</span>
+                  </span>
+                  <span class="mono-label card-weight-tag">5 SIGNALS</span>
+                </div>
+                <p>Fuses vision, weight loss, and BME680 air into Remaining Shelf Life—renormalizing if any sensor drops.</p>
+                <div class="fusion-breakdown" aria-label="Multi-modal fusion signal weights">
+                  <div class="fusion-bar" aria-hidden="true">
+                    <span class="fb-temp" style="width:25%" title="Temperature 25%"></span>
+                    <span class="fb-vis" style="width:20%" title="OV2640 Vision 20%"></span>
+                    <span class="fb-wt" style="width:20%" title="HX711 Weight 20%"></span>
+                    <span class="fb-rh" style="width:20%" title="Humidity 20%"></span>
+                    <span class="fb-voc" style="width:15%" title="BME680 VOC 15%"></span>
+                  </div>
+                  <div class="fusion-legend">
+                    <span><i></i>Temp 25%</span>
+                    <span><i></i>Vision 20%</span>
+                    <span><i></i>HX711 20%</span>
+                    <span><i></i>RH 20%</span>
+                    <span><i></i>VOC 15%</span>
+                  </div>
+                </div>
+                <div class="card-specs">
+                  <div class="card-spec-cell">
+                    <span class="spec-k">SELL TODAY</span>
+                    <span class="spec-v is-urgent">&le; 2.0 days</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">SELL SOON</span>
+                    <span class="spec-v is-soon">2–4 days</span>
+                  </div>
+                  <div class="card-spec-cell">
+                    <span class="spec-k">MISSING</span>
+                    <span class="spec-v">Auto-renorm</span>
+                  </div>
+                </div>
               </div>
             </article>
           </div>
@@ -298,15 +401,16 @@
             <div class="sellItFirst" id="finale-rainbow">SELL IT<br>FIRST.</div>
             <p class="finale-sub">See live batch rankings, 7-day spoilage curves, and test storage heatwaves in real time.</p>
             <div class="finale-actions">
-              <a href="/app.html" class="pillBtn pillBtn--ink pillBtn--lg">
-                <span>Open live dashboard</span>
+              <a href="/login" class="pillBtn pillBtn--ink pillBtn--lg">
+                <span>Vendor login</span>
                 <span class="cta-disc" aria-hidden="true">
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
                   </svg>
                 </span>
               </a>
-              <a href="/app.html#/sim" class="pillBtn pillBtn--lg">Try Simulation Lab</a>
+              <a href="/demo/hardware" class="pillBtn pillBtn--lg">Live Hardware Tester</a>
+              <a href="/demo/sim" class="pillBtn pillBtn--lg">End-to-End Simulation</a>
             </div>
             <svg class="allBulles" id="all-bulles" viewBox="0 0 1400 600" preserveAspectRatio="none" aria-hidden="true"></svg>
           </div>

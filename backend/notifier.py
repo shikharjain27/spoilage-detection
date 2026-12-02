@@ -153,6 +153,7 @@ def should_send_alert(
     batch_id: str,
     current_urgency: str,
     cooldown_hours: float = 6.0,
+    vendor_id: Optional[str] = None,
 ) -> bool:
     """Determine if a new notification should be triggered or suppressed by cooldown.
 
@@ -161,12 +162,10 @@ def should_send_alert(
     - Last alert was sent longer ago than `cooldown_hours`.
     - Urgency has escalated (e.g. from HIGH to CRITICAL) regardless of cooldown.
     """
-    last_log = (
-        db.query(models.NotificationLog)
-        .filter(models.NotificationLog.batch_id == batch_id)
-        .order_by(models.NotificationLog.ts.desc())
-        .first()
-    )
+    query = db.query(models.NotificationLog).filter(models.NotificationLog.batch_id == batch_id)
+    if vendor_id is not None:
+        query = query.filter(models.NotificationLog.vendor_id == vendor_id)
+    last_log = query.order_by(models.NotificationLog.ts.desc()).first()
 
     if not last_log:
         return True
@@ -182,6 +181,33 @@ def should_send_alert(
     return log_ts < cutoff
 
 
+def _send_smtp_email(recipient: str, subject: str, plain_text: str, html_body: str, force_mock: bool = False) -> str:
+    """Attempt real SMTP delivery if configured and not mocked; return status tag."""
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+
+    if force_mock or not (smtp_host and smtp_user and smtp_password):
+        return "MOCK_DISPLAYED"
+
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = subject
+        msg["From"] = smtp_user
+        msg["To"] = recipient
+        msg.attach(MIMEText(plain_text, "plain"))
+        msg.attach(MIMEText(html_body, "html"))
+
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=5) as server:
+            server.starttls()
+            server.login(smtp_user, smtp_password)
+            server.sendmail(smtp_user, recipient, msg.as_string())
+        return "SENT"
+    except Exception:
+        return "FAILED"
+
+
 def dispatch_notification(
     db: Session,
     batch_id: str,
@@ -194,6 +220,7 @@ def dispatch_notification(
     factor_breakdown: Optional[Dict[str, Any]] = None,
     recipient: str = "vendor@market.local",
     force_mock: bool = False,
+    vendor_id: Optional[str] = None,
 ) -> models.NotificationLog:
     """Format and send or record a vendor alert."""
     formatted = format_vendor_alert(
@@ -207,35 +234,14 @@ def dispatch_notification(
         factor_breakdown=factor_breakdown,
     )
 
-    smtp_host = os.getenv("SMTP_HOST")
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER")
-    smtp_password = os.getenv("SMTP_PASSWORD")
+    delivery_status = _send_smtp_email(
+        recipient=recipient,
+        subject=formatted["subject"],
+        plain_text=formatted["plain_text"],
+        html_body=formatted["html_body"],
+        force_mock=force_mock,
+    )
 
-    delivery_status = "MOCK_DISPLAYED"
-
-    # Attempt real SMTP transmission if configured and not forced mock
-    if not force_mock and smtp_host and smtp_user and smtp_password:
-        try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = formatted["subject"]
-            msg["From"] = smtp_user
-            msg["To"] = recipient
-
-            part1 = MIMEText(formatted["plain_text"], "plain")
-            part2 = MIMEText(formatted["html_body"], "html")
-            msg.attach(part1)
-            msg.attach(part2)
-
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=5) as server:
-                server.starttls()
-                server.login(smtp_user, smtp_password)
-                server.sendmail(smtp_user, recipient, msg.as_string())
-            delivery_status = "SENT"
-        except Exception:
-            delivery_status = "FAILED"
-
-    # Always persist in database audit log for dashboard retrieval
     record = crud.log_notification(
         db=db,
         batch_id=batch_id,
@@ -245,6 +251,7 @@ def dispatch_notification(
         body=formatted["plain_text"],
         recipient=recipient,
         status=delivery_status,
+        vendor_id=vendor_id,
     )
     return record
 
@@ -279,3 +286,155 @@ def evaluate_and_notify_batches(
                 )
                 dispatched.append(log_entry)
     return dispatched
+
+
+def evaluate_vendor_immediate_alerts(
+    db: Session,
+    vendor: models.Vendor,
+    ranked_results: List[fusion.FusionResult],
+    force_mock: bool = False,
+) -> List[models.NotificationLog]:
+    """Evaluate immediate threshold alerts honoring per-vendor notification rules."""
+    rule = vendor.notification_rule
+    if rule and not rule.immediate_alerts_enabled:
+        return []
+
+    recipient = rule.recipient_email if rule else vendor.email
+    threshold_days = float(rule.rsl_alert_threshold_days) if rule else 1.0
+    cooldown_hours = float(rule.cooldown_hours) if rule else 6.0
+
+    dispatched: List[models.NotificationLog] = []
+    for item in ranked_results:
+        if item.predicted_rsl_days is None:
+            continue
+        if item.predicted_rsl_days <= threshold_days or item.urgency_level == "CRITICAL":
+            urgency = "CRITICAL" if item.predicted_rsl_days <= 1.0 else "HIGH"
+            if should_send_alert(
+                db=db,
+                batch_id=item.batch_id,
+                current_urgency=urgency,
+                cooldown_hours=cooldown_hours,
+                vendor_id=vendor.id,
+            ):
+                batch = crud.get_batch(db, item.batch_id, vendor_id=vendor.id)
+                batch_name = batch.name if batch else item.batch_id
+                dispatched.append(
+                    dispatch_notification(
+                        db=db,
+                        batch_id=item.batch_id,
+                        batch_name=batch_name,
+                        rsl_days=item.predicted_rsl_days,
+                        urgency_level=urgency,
+                        recommendation_code=item.recommendation_code,
+                        recommendation_text=item.recommendation_text,
+                        primary_driver=item.primary_driver,
+                        factor_breakdown=item.factor_breakdown,
+                        recipient=recipient,
+                        force_mock=force_mock,
+                        vendor_id=vendor.id,
+                    )
+                )
+    return dispatched
+
+
+def format_daily_digest(business_name: str, ranked_batches: List[Dict[str, Any]]) -> Dict[str, str]:
+    """Format a consolidated daily Sell-First stock rotation digest email."""
+    subject = f"[SELL-FIRST Daily Digest] {business_name} — {len(ranked_batches)} Active Batches Ranked"
+    lines = [f"Daily Sell-First Digest for {business_name}", "=" * 56, ""]
+    rows_html = []
+    for idx, b in enumerate(ranked_batches, start=1):
+        days_str = f"{b['days_left']}d" if b.get("days_left") is not None else "Waiting"
+        lines.append(f"#{idx} {b['name']} | {days_str} | {b['stage']} | {b['recommendation_code']}")
+        rows_html.append(
+            f"<tr><td>#{idx}</td><td><strong>{b['name']}</strong></td><td>{days_str}</td>"
+            f"<td>{b['stage']}</td><td>{b['recommendation_code']}</td></tr>"
+        )
+    plain_text = "\n".join(lines)
+    html_body = (
+        f"<html><body style='font-family:sans-serif;'><h2>{business_name} — Daily Sell-First Digest</h2>"
+        f"<table border='1' cellpadding='8' cellspacing='0' style='border-collapse:collapse;'>"
+        f"<tr><th>Rank</th><th>Batch</th><th>Days Left</th><th>Stage</th><th>Action</th></tr>"
+        f"{''.join(rows_html)}</table></body></html>"
+    )
+    return {"subject": subject, "plain_text": plain_text, "html_body": html_body}
+
+
+def run_due_daily_digests(
+    db: Session,
+    now_utc: Optional[datetime] = None,
+    force_mock: bool = False,
+) -> int:
+    """Dispatch scheduled daily digest emails for vendors due at `now_utc.hour`."""
+    current = now_utc or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+
+    rules = (
+        db.query(models.VendorNotificationRule)
+        .filter(models.VendorNotificationRule.daily_digest_enabled.is_(True))
+        .all()
+    )
+    sent_count = 0
+    for rule in rules:
+        if rule.daily_digest_hour_utc != current.hour:
+            continue
+        if rule.last_digest_sent_at is not None:
+            last_dt = (
+                rule.last_digest_sent_at
+                if rule.last_digest_sent_at.tzinfo
+                else rule.last_digest_sent_at.replace(tzinfo=timezone.utc)
+            )
+            if last_dt.date() >= current.date():
+                continue
+
+        vendor = db.query(models.Vendor).filter(models.Vendor.id == rule.vendor_id).first()
+        if not vendor:
+            continue
+        batches = crud.get_all_batches(db, status="active", vendor_id=vendor.id)
+        if not batches:
+            continue
+
+        ranked_summary: List[Dict[str, Any]] = []
+        for b in batches:
+            latest_pred = (
+                db.query(models.Prediction)
+                .filter(models.Prediction.batch_id == b.id)
+                .order_by(models.Prediction.ts.desc())
+                .first()
+            )
+            latest_vis = crud.get_latest_vision(db, b.id)
+            ranked_summary.append({
+                "batch_id": b.id,
+                "name": b.name,
+                "days_left": round(latest_pred.predicted_rsl_days, 1) if (latest_pred and latest_pred.predicted_rsl_days is not None) else None,
+                "stage": f"Stage {round(latest_vis.ripeness_stage, 1)}" if latest_vis else "Waiting",
+                "recommendation_code": latest_pred.recommendation_code if latest_pred else "HOLD",
+            })
+        ranked_summary.sort(
+            key=lambda x: (x["days_left"] is None, x["days_left"] if x["days_left"] is not None else float("inf"))
+        )
+
+        digest = format_daily_digest(vendor.business_name, ranked_summary)
+        delivery_status = _send_smtp_email(
+            recipient=rule.recipient_email,
+            subject=digest["subject"],
+            plain_text=digest["plain_text"],
+            html_body=digest["html_body"],
+            force_mock=force_mock,
+        )
+        crud.log_notification(
+            db=db,
+            batch_id=None,
+            ts=current,
+            urgency_level="INFO",
+            subject=digest["subject"],
+            body=digest["plain_text"],
+            recipient=rule.recipient_email,
+            status=delivery_status,
+            vendor_id=vendor.id,
+        )
+        rule.last_digest_sent_at = current
+        db.commit()
+        sent_count += 1
+
+    return sent_count

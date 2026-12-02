@@ -20,7 +20,7 @@ moved, or processed first.
 SIH follow-on.
 **Execution Model:** Single project lead/supervisor (the User) overseeing Antigravity (the AI agent) as the sole engineer responsible for end-to-end architecture, implementation, simulation, vision, backend, and firmware.
 **Timeline:** 1 month total.
-**Budget:** hard cap of **₹5,000** for the whole hardware build.
+**Budget:** hard cap of **₹3,000** for the finalized single-node hardware build (estimated **₹2,011 – ₹2,830**, reusing common household items at ₹0).
 
 ---
 
@@ -34,12 +34,10 @@ violating one of them, stop and flag it rather than quietly working around it.
   architecture is designed to be product-agnostic elsewhere (see Section 4.4),
   but the vision model, ripeness rubric, and decay-rate assumptions in this
   phase are banana-specific.
-- **One physical sensor/camera node total, not one per batch.** Budget doesn't
-  allow per-batch nodes. Per-batch distinction instead comes from: a
-  per-batch load cell (cheap to duplicate), and a single wide camera shot that
-  captures all batches at once, cropped into per-batch regions in software.
-  Temperature/humidity/gas readings are **ambient, shared across all batches**
-  — not per-batch. Don't design code that assumes per-batch climate readings.
+- **Single physical sensor/camera node total (single-batch USB Serial bench rig finalized).**
+  The finalized physical build monitors **1 active physical batch (`B1`)** using `1× ESP32-CAM`, `1× BME680`, and `1× 5 kg load cell + HX711` (`GPIO 16`/`12`), streaming over **UART0 USB Serial (`GPIO 1`/`3`)** via `tools/serial_bridge.py` to `/demo/hardware`. Using 1 physical batch avoids the narrow FOV / tall-mount constraints of a single stock OV2640 lens across 3 trays and keeps `GPIO 1`/`3` free for USB Serial.
+  - Multi-batch (`B1–B3`) "Sell-First" ranking, composite ROI cropping, and simulation/core-product pipelines remain active in software (`/demo/sim` and `/app`); optional multi-batch Wi-Fi/MQTT firmware (`esp32cam` env) is kept for future/scaled deployments.
+  - Temperature/humidity/gas readings are **ambient, shared across batches** — don't design code that assumes per-batch climate readings.
 - **No SCD40 / CO2 sensor.** Dropped for cost. Don't add CO2 fields to the
   live data contract (a `co2_ppm` field may still appear in simulated/demo
   data — see Section 6 — but do not assume live hardware provides it).
@@ -113,28 +111,30 @@ continuous live feed.
 
 | Layer | Function | Key components |
 |---|---|---|
-| Sensing | Ambient temp/humidity/gas + per-batch weight | ESP32-CAM (also acts as the MCU), BME680 (shared, I2C), 2–3× load cell + HX711 (per batch) |
-| Vision | Capture one wide shot covering all batches | ESP32-CAM, LED ring/strip, gray reference card, fixed mount |
-| Transport | Move data to the server | Wi-Fi; MQTT for telemetry; HTTP POST for images |
-| Processing | Store, run inference, fuse, rank | Laptop: Mosquitto, FastAPI, SQLite, vision model, fusion model |
-| Decision & UI | Ranking + recommendation + simulation controller | Ranking service, web dashboard (live mode + simulation mode) |
+| Sensing | Ambient temp/humidity/gas + batch weight | ESP32-CAM (MCU + camera), BME680 (I2C GPIO 13/14), 1× 5 kg load cell + HX711 (GPIO 16/12) |
+| Vision | Capture close-up batch shot | ESP32-CAM (OV2640), reused household desk lamp, matte-white tray/paper background |
+| Transport | Move data to the server | Finalized rig: USB Serial (`GPIO 1/3` → `tools/serial_bridge.py` → HTTP POST); Optional/Core: Wi-Fi + MQTT + HTTP |
+| Processing | Store, run inference, fuse, rank | Laptop: FastAPI, SQLite (+ Mosquitto for Wi-Fi/MQTT), vision model, fusion model |
+| Decision & UI | Ranking + recommendation + simulation controller | Ranking service, web dashboard (`/demo/hardware`, `/demo/sim`, `/app`) |
 
-### 4.1 Hardware bill of materials (target: well under ₹5,000)
+### 4.1 Finalized Hardware Bill of Materials (Option A Single Node — Target ≤ ₹3,000)
 
-| Component | Qty | Approx. cost (INR) |
-|---|---|---|
-| ESP32-CAM | 1 | 700–900 |
-| BME680 | 1 | 1,000–1,500 |
-| Load cell + HX711 | 2–3 | 300–250 each |
-| LED ring/strip | 1 | 100–200 |
-| Gray reference card | 1 | 50–100 |
-| Shared tray / mount / enclosure | — | 400–600 |
-| Wiring, power, misc | — | 300–500 |
+| Component | Qty | Approx. cost (INR) | Notes |
+|---|---:|---:|---|
+| AI-Thinker ESP32-CAM (with OV2640) | 1 | 550–750 | MCU + camera |
+| USB-to-TTL Adapter (FTDI / CP2102 / CH340) | 1 | 120–180 | Flashing + live USB Serial bridge (leaves sensor GPIOs exposed) |
+| BME680 Breakout (Generic / CJMCU-680) | 1 | 735–850 | Temp, RH, gas resistance (`0x76`/`0x77`) |
+| 5 kg Straight-Bar Load Cell (YZC-131) | 1 | 131–200 | Bare strain-gauge bar |
+| HX711 24-bit ADC Module | 1 | 45–60 | Load cell amplifier |
+| 400-pin Solderless Breadboard | 1 | 40–60 | Power/signal distribution without permanent splices |
+| DuPont Jumper Wires (M-M, M-F, F-F) | 1–2 packs | 50–100 | 2.54 mm header connections |
+| 4.7 kΩ Resistors (pack of 10) | 1 pack | 10–20 | I2C pull-ups if BME680 breakout lacks onboard pull-ups |
+| M4 Screws, Nuts & Spacers/Washers | 4–6 pcs | 30–60 | Spaces load cell off base & top plate so bar can flex |
+| Basic 25W Soldering Iron + Solder Wire | 1 | 200–350 | For soldering 4 load-cell wires to HX711 + any unsoldered headers (skip if borrowed or soldered at a local repair shop for ₹20–₹50) |
+| Shipping / GST buffer | — | 100–200 | Single-supplier online order |
+| **Total Estimated Cost** | | **₹2,011 – ₹2,830** | **Household reuse (₹0):** USB data cable, 5V phone charger (optional), cardboard/white tray & A4 paper, desk lamp, tape/glue |
 
-Prices are rough estimates — verify against current local supplier prices
-before ordering. **Order hardware as early as possible**; delivery lag is the
-single biggest schedule risk, which is also why the simulation-first
-approach (Section 5) exists.
+Prices are estimates based on Indian hobbyist suppliers (Robu.in, Quartz Components) — verify live stock before ordering. **Order hardware as early as possible**; delivery lag is the single biggest schedule risk, which is also why the simulation-first approach (Section 5) exists.
 
 ### 4.2 Data contract
 
