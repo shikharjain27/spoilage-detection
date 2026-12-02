@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>SELL-FIRST — Store Smarter, Sell First</title>
 
-  <!-- Fonts: Inter Tight (300, 400, 500) + Baloo 2 (800) + Devanagari/Kannada fallbacks -->
+  <!-- Fonts: Inter Tight (300, 400, 500, 600) + Instrument Serif (Italic) + JetBrains Mono + Baloo 2 (800) + Indic fallbacks -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Inter+Tight:wght@300;400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="/landing/landing.css">
@@ -25,7 +25,13 @@
 </head>
 <body class="landing-body locked" data-stage="0">
 
-  <!-- 6.1 Intro Overlay -->
+  <!-- Top Scroll Progress Hairline -->
+  <div class="scroll-meter" id="scroll-meter" aria-hidden="true"></div>
+
+  <!-- Subtle Analog Grain Texture -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- 6.1 Kinetic Intro Overlay (fast, skippable) -->
   <div id="intro" aria-hidden="true">
     <div class="innerEtoiles" id="intro-sparkles"></div>
     <div class="rainbow rainbowDebut" id="intro-headline">
@@ -37,49 +43,142 @@
       <span>STORE</span>
       <span>SMARTER</span>
     </div>
+    <button type="button" class="intro-skip" id="intro-skip" aria-label="Skip intro">Skip intro →</button>
   </div>
 
   <!-- 6.2 Flood Wipe Layer -->
   <div id="wipe" aria-hidden="true"></div>
 
-  <!-- 6.3 Fixed Header -->
-  <header class="header">
-    <a href="/" class="gauche wordmark" id="brand-wordmark">SELL-FIRST</a>
-    <nav class="droite" aria-label="Primary actions">
-      <a href="#story" class="pillBtn">How it works</a>
-      <a href="/app.html#/sim" class="pillBtn" id="btn-demo-mode">Demo</a>
-      <a href="/app.html" class="pillBtn pillBtn--ink" id="btn-open-dashboard">Open dashboard</a>
+  <!-- 6.3 Floating Pill Header -->
+  <header class="header" id="site-header">
+    <a href="/" class="gauche brand-lockup" id="brand-wordmark" aria-label="SELL-FIRST Home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
+          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
+          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
+        </svg>
+      </span>
+      <span class="wordmark">SELL-FIRST</span>
+    </a>
+
+    <nav class="nav-center" aria-label="Section navigation">
+      <a href="#story" class="nav-link">How it works</a>
+      <button type="button" class="nav-link nav-link--btn" id="nav-cycle-stage">Ripeness stages</button>
+      <a href="/app.html#/sim" class="nav-link" id="btn-demo-mode">Simulation Lab</a>
     </nav>
+
+    <div class="droite">
+      <a href="/app.html#/sim" class="pillBtn pillBtn--glass nav-mobile-demo">Demo</a>
+      <a href="/app.html" class="pillBtn pillBtn--ink pillBtn--cta" id="btn-open-dashboard">
+        <span>Open dashboard</span>
+        <span class="cta-disc" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
+          </svg>
+        </span>
+      </a>
+    </div>
   </header>
 
   <!-- 6.4 Hero & Story Wrapper -->
   <div class="homeFond">
-    <section class="part1">
+    <section class="part1" aria-label="Ripeness stage showcase">
+      <!-- Architectural Edge Guide Lines (desktop) -->
+      <div class="guide-lines" aria-hidden="true"></div>
+
+      <!-- Giant Ghosted Stage Word Behind 3D Subject -->
+      <div class="hero-ghost-wrap" aria-hidden="true">
+        <div class="hero-ghost-word" id="hero-ghost-word">FRESH</div>
+      </div>
+
       <!-- 640vw Stage Wheel (8 steps) -->
       <div class="wheel" id="hero-wheel"></div>
 
-      <!-- 3D Banana Hand + Ping Rings -->
+      <!-- Ambient Stage Glow + Ground Shadow + 3D Banana Hand -->
+      <div class="hero-stage-glow" aria-hidden="true"></div>
+      <div class="hero-floor-shadow" aria-hidden="true"></div>
       <div class="mainCanvas" id="main-canvas-wrap">
         <canvas id="banana-canvas"></canvas>
       </div>
       <svg class="bulles" id="ping-rings-svg" aria-hidden="true"></svg>
 
+      <!-- Editorial Hero HUD Layer -->
+      <div class="hero-hud" id="hero-hud">
+        <!-- Bottom-Left Editorial Copy & Primary CTAs -->
+        <div class="hero-copy">
+          <div class="hero-eyebrow hero-reveal" style="--delay: 0.05s">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span class="mono-label" id="hero-eyebrow-text">STAGE 01 / 04 · POST-HARVEST MONITOR</span>
+          </div>
+
+          <h1 class="hero-title hero-reveal" style="--delay: 0.14s">
+            <span class="hero-title-line">Know what to</span>
+            <span class="hero-title-line">sell <em>before</em> it spoils.</span>
+          </h1>
+
+          <p class="hero-sub hero-reveal" style="--delay: 0.24s">
+            Camera ripeness, micro-weight loss, and storage air fused into one clear sell-first order for every crate.
+          </p>
+
+          <div class="hero-actions hero-reveal" style="--delay: 0.34s">
+            <a href="/app.html" class="pillBtn pillBtn--ink pillBtn--lg">
+              <span>Open dashboard</span>
+              <span class="cta-disc" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
+                </svg>
+              </span>
+            </a>
+            <a href="/app.html#/sim" class="pillBtn pillBtn--glass pillBtn--lg">
+              <span>Launch Simulation Lab</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Live Telemetry & Stage Readout Card -->
+        <aside class="hero-telemetry hero-reveal" style="--delay: 0.4s" aria-label="Stage telemetry summary">
+          <div class="telemetry-card">
+            <div class="telemetry-head">
+              <span class="mono-label" id="telemetry-tag">ACTIVE STAGE</span>
+              <span class="telemetry-badge" id="telemetry-urgency">HOLD · FINE</span>
+            </div>
+            <div class="telemetry-metric-row">
+              <div class="telemetry-days" id="telemetry-days">6.5<span>days</span></div>
+              <div class="telemetry-meta">
+                <span class="telemetry-stage-title" id="telemetry-stage-title">Fresh Green</span>
+                <span class="telemetry-sub" id="telemetry-sub">Firm peel · low ethylene</span>
+              </div>
+            </div>
+            <div class="telemetry-room" id="telemetry-room">
+              <span class="mono-label" id="telemetry-room-text">ROOM 27.0°C · 68% RH · AIR NORMAL</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
       <!-- Slider Navigation -->
       <div class="sliderNav">
         <div class="arrows">
-          <button type="button" class="btnRond heroNext" aria-label="Next stage">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#1E2A3A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12h15M13 6l6 6-6 6"/>
+          <button type="button" class="btnRond heroNext" aria-label="Next ripeness stage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
             </svg>
           </button>
-          <button type="button" class="btnRond heroPrev" aria-label="Previous stage">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#1E2A3A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 12H5M11 6l-6 6 6 6"/>
+          <button type="button" class="btnRond heroPrev" aria-label="Previous ripeness stage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5M11 6l-6 6 6 6"/>
             </svg>
           </button>
         </div>
 
         <div class="pillWrap">
+          <div class="stage-dots" role="tablist" aria-label="Select ripeness stage">
+            <button type="button" class="stage-dot is-active" data-stage-target="0" aria-label="Stage 1: Fresh"></button>
+            <button type="button" class="stage-dot" data-stage-target="1" aria-label="Stage 2: Ripe"></button>
+            <button type="button" class="stage-dot" data-stage-target="2" aria-label="Stage 3: Overripe"></button>
+            <button type="button" class="stage-dot" data-stage-target="3" aria-label="Stage 4: Spoiling"></button>
+          </div>
           <a href="#story" class="btnOmbre" id="stage-pill">
             <span class="btnOmbre__face">
               <span class="pillFaceInner">
@@ -102,8 +201,9 @@
         <!-- Step 0: Headline (0 deg) -->
         <div class="cercle" style="transform: rotate(0deg);">
           <div class="etape etapeText">
-            <h2>Which batch?<br>Sell it first. How do we know?</h2>
-            <p>(no guessing, just photos, weight and air)</p>
+            <span class="mono-label story-eyebrow">00 / 04 · THE DECISION LOOP</span>
+            <h2>Which batch?<br>Sell it <em>first.</em> How do we know?</h2>
+            <p>(no guessing—just photos, weight, and room air fused together)</p>
           </div>
         </div>
 
@@ -111,9 +211,12 @@
         <div class="cercle" style="transform: rotate(25deg);">
           <div class="etape etapeBenefice">
             <article class="data">
-              <div class="haut">Sees every batch</div>
+              <div class="haut">
+                <span class="card-idx">01</span>
+                <span>Sees every batch</span>
+              </div>
               <div class="bas">
-                <p>A camera checks how ripe each batch is, every few hours.</p>
+                <p>A camera checks peel colour and speckle spread across every crate, every few hours.</p>
                 <svg viewBox="0 0 200 200" aria-hidden="true">
                   <path d="M76 64 l8 -14 h32 l8 14" fill="currentColor"/>
                   <rect x="36" y="64" width="128" height="88" rx="16" fill="currentColor"/>
@@ -129,9 +232,12 @@
         <div class="cercle" style="transform: rotate(50deg);">
           <div class="etape etapeBenefice">
             <article class="data">
-              <div class="haut">Weighs the loss</div>
+              <div class="haut">
+                <span class="card-idx">02</span>
+                <span>Weighs the loss</span>
+              </div>
               <div class="bas">
-                <p>Bananas lose weight as they ripen. We track it quietly.</p>
+                <p>Bananas lose moisture as respiration speeds up. Load cells track it quietly.</p>
                 <svg viewBox="0 0 200 200" aria-hidden="true">
                   <path d="M44 120 a56 56 0 0 1 112 0" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
                   <rect x="60" y="128" width="80" height="22" rx="8" fill="currentColor"/>
@@ -146,9 +252,12 @@
         <div class="cercle" style="transform: rotate(75deg);">
           <div class="etape etapeBenefice">
             <article class="data">
-              <div class="haut">Reads the room</div>
+              <div class="haut">
+                <span class="card-idx">03</span>
+                <span>Reads the room</span>
+              </div>
               <div class="bas">
-                <p>Temperature, humidity and air quality in one glance.</p>
+                <p>Temperature, humidity, and volatile air quality captured in one continuous glance.</p>
                 <svg viewBox="0 0 200 200" aria-hidden="true">
                   <rect x="86" y="30" width="28" height="100" rx="14" fill="none" stroke="currentColor" stroke-width="6"/>
                   <circle cx="100" cy="146" r="24" fill="currentColor"/>
@@ -165,9 +274,12 @@
         <div class="cercle" style="transform: rotate(100deg);">
           <div class="etape etapeBenefice">
             <article class="data">
-              <div class="haut">Ranks by days left</div>
+              <div class="haut">
+                <span class="card-idx">04</span>
+                <span>Ranks by days left</span>
+              </div>
               <div class="bas">
-                <p>One answer: sell this batch first.</p>
+                <p>One calm daily answer: sell this batch first before margin turns to waste.</p>
                 <svg viewBox="0 0 200 200" aria-hidden="true">
                   <rect class="icon-rise-1" x="52" y="96" width="28" height="64" rx="8" fill="currentColor" opacity="0.55"/>
                   <rect class="icon-rise-2" x="92" y="60" width="28" height="100" rx="8" fill="currentColor" opacity="0.55"/>
@@ -182,7 +294,20 @@
         <!-- Step 5: Finale (130 deg) -->
         <div class="cercle" style="transform: rotate(130deg);">
           <div class="etape etapeSpe">
+            <span class="mono-label finale-eyebrow">ZERO-WASTE STORAGE INTELLIGENCE</span>
             <div class="sellItFirst" id="finale-rainbow">SELL IT<br>FIRST.</div>
+            <p class="finale-sub">See live batch rankings, 7-day spoilage curves, and test storage heatwaves in real time.</p>
+            <div class="finale-actions">
+              <a href="/app.html" class="pillBtn pillBtn--ink pillBtn--lg">
+                <span>Open live dashboard</span>
+                <span class="cta-disc" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
+                  </svg>
+                </span>
+              </a>
+              <a href="/app.html#/sim" class="pillBtn pillBtn--lg">Try Simulation Lab</a>
+            </div>
             <svg class="allBulles" id="all-bulles" viewBox="0 0 1400 600" preserveAspectRatio="none" aria-hidden="true"></svg>
           </div>
         </div>
