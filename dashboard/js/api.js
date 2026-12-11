@@ -54,7 +54,7 @@ window.API = {
     try {
       return await this._fetchJson("/api/v1/ambient");
     } catch (_) {
-      return { temp_c: null, rh_pct: null, air_quality: "Normal", is_stale: false };
+      return { temp_c: null, pressure_hpa: null, air_quality: "Normal", is_stale: false };
     }
   },
 

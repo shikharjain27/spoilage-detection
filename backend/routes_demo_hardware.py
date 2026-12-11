@@ -48,7 +48,7 @@ class HardwareTelemetryIn(BaseModel):
     """Single-batch hardware reading from USB Serial Bridge or Virtual Sensor."""
 
     temp_c: float = Field(..., ge=-10.0, le=60.0)
-    rh_pct: float = Field(..., ge=0.0, le=100.0)
+    pressure_hpa: Optional[float] = Field(None, ge=300.0, le=1100.0)
     gas_res_ohm: float = Field(..., gt=0.0)
     weight_g: float = Field(..., ge=-20.0)
     source_mode: Literal["usb_serial", "virtual_cli", "virtual_ui"] = "usb_serial"
@@ -71,11 +71,11 @@ def get_hardware_state() -> Dict[str, Any]:
 
 @router.post("/api/demo/hardware/telemetry")
 async def ingest_hardware_telemetry(payload: HardwareTelemetryIn) -> Dict[str, Any]:
-    """Ingest live sensor reading (BME680 + single HX711) into in-memory tester."""
+    """Ingest live sensor reading (BMP280 + MQ-135 + single HX711) into in-memory tester."""
     try:
         snapshot = hardware_session_store.record_telemetry(
             temp_c=payload.temp_c,
-            rh_pct=payload.rh_pct,
+            pressure_hpa=payload.pressure_hpa,
             gas_res_ohm=payload.gas_res_ohm,
             weight_g=payload.weight_g,
             source_mode=payload.source_mode,

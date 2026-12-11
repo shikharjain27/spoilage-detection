@@ -1,10 +1,10 @@
 """CLI Virtual Hardware Node Emulator for Section A (Unplugged Fallback).
 
-Streams 1 Hz BME680 + HX711 packets and periodic banana test frames through the
+Streams 1 Hz BMP280 + MQ-135 + HX711 packets and periodic banana test frames through the
 exact same `/api/demo/hardware/*` endpoints as `tools/serial_bridge.py`.
 
 Usage:
-    python -m tools.virtual_hardware_node --stage ripe --temp 29.5 --rh 72 --weight 1040
+    python -m tools.virtual_hardware_node --stage ripe --temp 29.5 --pressure 1012.5 --weight 1040
 """
 
 import argparse
@@ -63,7 +63,7 @@ def build_sample_frame_bytes(stage_num: float, image_path: Optional[str] = None)
 def emit_virtual_cycle(
     server_url: str,
     temp_c: float,
-    rh_pct: float,
+    pressure_hpa: float,
     gas_res_ohm: float,
     weight_g: float,
     stage_num: float,
@@ -76,7 +76,7 @@ def emit_virtual_cycle(
         f"{base}/api/demo/hardware/telemetry",
         json={
             "temp_c": round(temp_c, 2),
-            "rh_pct": round(rh_pct, 2),
+            "pressure_hpa": round(pressure_hpa, 1),
             "gas_res_ohm": round(gas_res_ohm, 1),
             "weight_g": round(weight_g, 1),
             "source_mode": "virtual_cli",
@@ -100,7 +100,7 @@ def run_emulator(
     server_url: str,
     stage_key: str,
     base_temp: float,
-    base_rh: float,
+    base_pressure: float,
     base_gas: float,
     base_weight: float,
     image_path: Optional[str],
@@ -111,11 +111,11 @@ def run_emulator(
     stage_num = STAGE_PRESETS.get(stage_key, 3.2)
     step = 0
     logger.info(
-        "Streaming virtual hardware (stage=%s [%.1f], %.1f°C, %.1f%% RH, %.0f Ω, %.1fg) -> %s",
+        "Streaming virtual hardware (stage=%s [%.1f], %.1f°C, %.1f hPa, %.0f Ω, %.1fg) -> %s",
         stage_key,
         stage_num,
         base_temp,
-        base_rh,
+        base_pressure,
         base_gas,
         base_weight,
         server_url,
@@ -123,14 +123,14 @@ def run_emulator(
     try:
         while count <= 0 or step < count:
             temp = base_temp + 0.15 * math.sin(step * 0.25) + random.uniform(-0.05, 0.05)
-            rh = max(5.0, min(98.0, base_rh + 0.4 * math.cos(step * 0.2)))
+            pressure = max(950.0, min(1050.0, base_pressure + 0.2 * math.cos(step * 0.15)))
             gas = max(2000.0, base_gas + random.uniform(-350.0, 350.0))
             weight = max(0.0, base_weight - step * 0.02 + random.uniform(-0.2, 0.2))
 
             emit_virtual_cycle(
                 server_url=server_url,
                 temp_c=temp,
-                rh_pct=rh,
+                pressure_hpa=pressure,
                 gas_res_ohm=gas,
                 weight_g=weight,
                 stage_num=stage_num,
@@ -138,10 +138,10 @@ def run_emulator(
                 send_image=(step % 15 == 0),
             )
             logger.info(
-                "Tick %d sent: %.1f°C, %.1f%% RH, %.0f Ω, %.1fg%s",
+                "Tick %d sent: %.1f°C, %.1f hPa, %.0f Ω, %.1fg%s",
                 step + 1,
                 temp,
-                rh,
+                pressure,
                 gas,
                 weight,
                 " (+frame)" if step % 15 == 0 else "",
@@ -157,9 +157,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="1 Hz Virtual Hardware Node for Section A")
     parser.add_argument("--server", default="http://127.0.0.1:8000", help="FastAPI base URL")
     parser.add_argument("--stage", choices=list(STAGE_PRESETS.keys()), default="ripe")
-    parser.add_argument("--temp", type=float, default=28.5, help="Base ambient temp (°C)")
-    parser.add_argument("--rh", type=float, default=72.0, help="Base relative humidity (%)")
-    parser.add_argument("--gas", type=float, default=38000.0, help="Base BME680 gas resistance (Ohms)")
+    parser.add_argument("--temp", type=float, default=28.5, help="Base ambient temp (°C, BMP280)")
+    parser.add_argument("--pressure", type=float, default=1013.2, help="Base barometric pressure (hPa, BMP280)")
+    parser.add_argument("--gas", type=float, default=38000.0, help="Base MQ-135 gas resistance Rs (Ohms)")
     parser.add_argument("--weight", type=float, default=1045.0, help="Base HX711 weight (g)")
     parser.add_argument("--image", default=None, help="Optional path to a custom banana JPEG/PNG")
     parser.add_argument("--interval", type=float, default=1.0, help="Packet interval in seconds (default: 1.0)")
@@ -169,7 +169,7 @@ def main() -> None:
         server_url=args.server,
         stage_key=args.stage,
         base_temp=args.temp,
-        base_rh=args.rh,
+        base_pressure=args.pressure,
         base_gas=args.gas,
         base_weight=args.weight,
         image_path=args.image,

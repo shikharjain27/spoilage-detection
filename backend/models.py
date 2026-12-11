@@ -80,14 +80,14 @@ class Batch(Base):
 
 
 class AmbientTelemetry(Base):
-    """Shared ambient environmental readings (temperature, humidity, gas resistance)."""
+    """Shared ambient environmental readings (BMP280 temp/pressure + MQ-135 gas resistance)."""
     __tablename__ = "ambient_telemetry"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     vendor_id = Column(String(36), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=True, index=True)
     ts = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     temp_c = Column(Float, nullable=False)
-    rh_pct = Column(Float, nullable=False)
+    pressure_hpa = Column(Float, nullable=True)
     gas_res_ohm = Column(Float, nullable=False)
     co2_ppm = Column(Float, nullable=True)  # Demo/simulated extension
     source = Column(String(16), default="live", nullable=True)
@@ -159,7 +159,7 @@ class Prediction(Base):
 
 
 class GasBaselineState(Base):
-    """Persisted shared ambient gas-sensor baseline (BME680 Rs/R0 reference)."""
+    """Persisted shared ambient gas-sensor baseline (MQ-135 Rs/R0 reference)."""
     __tablename__ = "gas_baseline_state"
 
     id = Column(Integer, primary_key=True, autoincrement=True)

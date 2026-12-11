@@ -63,7 +63,7 @@ def generate_packaged_reference_run(days: int = 5) -> Dict[str, Any]:
                 batch_id=b_id,
                 ripeness_stage=stage,
                 temp_c=ambient.temp_c,
-                rh_pct=ambient.rh_pct,
+                pressure_hpa=ambient.pressure_hpa,
                 gas_res_ohm=ambient.gas_res_ohm,
                 daily_weight_loss_pct=loss_rate,
             )
@@ -83,7 +83,7 @@ def generate_packaged_reference_run(days: int = 5) -> Dict[str, Any]:
             "timestamp": sim_time.isoformat(),
             "ambient": {
                 "temp_c": ambient.temp_c,
-                "rh_pct": ambient.rh_pct,
+                "pressure_hpa": ambient.pressure_hpa,
                 "gas_res_ohm": ambient.gas_res_ohm,
                 "co2_ppm": ambient.co2_ppm,
             },
@@ -144,7 +144,7 @@ def load_recorded_run_into_db(db=None) -> int:
             objects_to_insert.append(models.AmbientTelemetry(
                 ts=ts,
                 temp_c=amb["temp_c"],
-                rh_pct=amb["rh_pct"],
+                pressure_hpa=amb.get("pressure_hpa"),
                 gas_res_ohm=amb["gas_res_ohm"],
                 co2_ppm=amb.get("co2_ppm"),
                 source="recorded",

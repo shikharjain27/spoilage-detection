@@ -7,11 +7,11 @@ GouravS-07/banana-spoilage-prototype (`app/services/risk_engine.py`,
 
 Fuses multi-modal inputs (each optional; missing signals are excluded without
 fabricating defaults):
-- Ambient temperature (Q10 biological decay acceleration + <12°C chilling injury)
-- Relative humidity (desiccation vs. fungal risk stress)
-- Moisture transpiration rate (weight loss velocity in %/day)
-- VOC / gas sensor resistance (dynamic Rs/R0 baseline tracking)
-- Computer vision ripeness stage (continuous 1.0 to 7.0)
+- Ambient temperature from BMP280 (Q10 biological decay acceleration + <12°C chilling injury)
+- Barometric pressure from BMP280 (telemetry context; non-decay multiplier)
+- Moisture transpiration rate from HX711 load cell (weight loss velocity in %/day)
+- VOC / gas sensor resistance from MQ-135 (dynamic Rs/R0 baseline tracking)
+- Computer vision ripeness stage from ESP32-CAM OV2640 (continuous 1.0 to 7.0)
 """
 
 from datetime import datetime, timezone
@@ -68,22 +68,6 @@ def calculate_temperature_factor(
     return round(max(0.4, min(4.0, factor)), 3)
 
 
-def calculate_humidity_factor(rh_pct: float) -> float:
-    """Calculate humidity stress factor.
-
-    Optimal range for bananas is 80% - 90% RH (uncalibrated assumption):
-    - RH > 90%: accelerates surface molds and microbial decay.
-    - RH < 80%: accelerates peel dehydration and peel blackening.
-    """
-    if rh_pct > settings.RH_OPTIMAL_MAX:
-        factor = 1.0 + 0.02 * (rh_pct - settings.RH_OPTIMAL_MAX)
-    elif rh_pct < settings.RH_OPTIMAL_MIN:
-        factor = 1.0 + 0.015 * (settings.RH_OPTIMAL_MIN - rh_pct)
-    else:
-        factor = 1.0
-    return round(max(1.0, min(1.8, factor)), 3)
-
-
 def calculate_transpiration_factor(daily_weight_loss_pct: float) -> float:
     """Calculate moisture loss acceleration factor.
 
@@ -98,9 +82,9 @@ def calculate_voc_factor(
     gas_res_ohm: float,
     r_baseline: float = settings.GAS_FALLBACK_BASELINE_OHM,
 ) -> float:
-    """Calculate VOC/ethylene emission factor from BME680 gas resistance.
+    """Calculate VOC/ethylene emission factor from MQ-135 sensor resistance Rs.
 
-    Sign convention: gas resistance falls as VOC emissions rise.
+    Sign convention: gas resistance Rs falls as VOC emissions rise.
     """
     clamped_res = max(1000.0, gas_res_ohm)
     effective_baseline = max(1000.0, r_baseline)
@@ -278,11 +262,77 @@ def determine_recommendation(rsl_days: Optional[float]) -> Dict[str, str]:
     }
 
 
+def compute_vision_only_rsl(
+    ripeness_stage: Optional[float],
+    k_nominal: float = settings.K_NOMINAL_STAGES_PER_DAY,
+) -> Optional[float]:
+    """Compute baseline remaining shelf life (days) from camera stage alone at nominal 20°C."""
+    if ripeness_stage is None:
+        return None
+    clamped = max(1.0, min(7.0, float(ripeness_stage)))
+    delta_s = max(0.1, 7.0 - clamped)
+    return round(max(0.1, min(14.0, delta_s / k_nominal)), 1)
+
+
+def compute_environment_only_summary(
+    temp_c: Optional[float] = None,
+    pressure_hpa: Optional[float] = None,
+    gas_res_ohm: Optional[float] = None,
+    daily_weight_loss_pct: Optional[float] = None,
+    k_nominal: float = settings.K_NOMINAL_STAGES_PER_DAY,
+    r_baseline_ohm: float = settings.GAS_FALLBACK_BASELINE_OHM,
+) -> Dict[str, Any]:
+    """Evaluate environmental (BMP280 + MQ-135) and load-cell (HX711) decay multipliers without vision."""
+    total_acceleration = 1.0
+    has_any = False
+
+    f_temp: Optional[float] = None
+    if temp_c is not None:
+        f_temp = calculate_temperature_factor(float(temp_c))
+        total_acceleration *= f_temp
+        has_any = True
+
+    if pressure_hpa is not None:
+        has_any = True
+
+    f_transpiration: Optional[float] = None
+    if daily_weight_loss_pct is not None:
+        f_transpiration = calculate_transpiration_factor(float(daily_weight_loss_pct))
+        total_acceleration *= f_transpiration
+        has_any = True
+
+    f_voc: Optional[float] = None
+    gas_status_info: Dict[str, Any] = classify_gas_status(gas_res_ohm, r_baseline_ohm)
+    if gas_res_ohm is not None:
+        f_voc = calculate_voc_factor(float(gas_res_ohm), r_baseline=r_baseline_ohm)
+        total_acceleration *= f_voc
+        has_any = True
+
+    env_baseline_rsl_days: Optional[float] = None
+    if has_any:
+        unassessed_delta_s = 3.5
+        env_baseline_rsl_days = round(
+            max(0.1, min(14.0, unassessed_delta_s / (k_nominal * total_acceleration))),
+            1,
+        )
+
+    return {
+        "has_sensors": has_any,
+        "temperature_factor": f_temp,
+        "pressure_hpa": round(float(pressure_hpa), 1) if pressure_hpa is not None else None,
+        "transpiration_factor": f_transpiration,
+        "voc_factor": f_voc,
+        "gas_status_info": gas_status_info,
+        "total_decay_multiplier": round(total_acceleration, 3) if has_any else None,
+        "env_baseline_rsl_days": env_baseline_rsl_days,
+    }
+
+
 def predict_batch_shelf_life(
     batch_id: str,
     ripeness_stage: Optional[float] = None,
     temp_c: Optional[float] = None,
-    rh_pct: Optional[float] = None,
+    pressure_hpa: Optional[float] = None,
     gas_res_ohm: Optional[float] = None,
     daily_weight_loss_pct: Optional[float] = None,
     k_nominal: float = settings.K_NOMINAL_STAGES_PER_DAY,
@@ -294,7 +344,7 @@ def predict_batch_shelf_life(
 ) -> FusionResult:
     """Predict remaining shelf life in days with missing-signal renormalization and staleness flags."""
     has_vision = ripeness_stage is not None
-    has_telemetry = (temp_c is not None) or (rh_pct is not None) or (gas_res_ohm is not None)
+    has_telemetry = (temp_c is not None) or (gas_res_ohm is not None) or (pressure_hpa is not None)
     has_weight = daily_weight_loss_pct is not None
 
     if has_vision and has_telemetry:
@@ -324,34 +374,28 @@ def predict_batch_shelf_life(
         delta_s = max(0.1, 7.0 - clamped_stage)
         active_base_weights["vision"] = settings.FUSION_WEIGHT_VISION
 
-    # 2. Temperature
-    f_temp: Optional[float] = None
-    if temp_c is not None:
-        f_temp = calculate_temperature_factor(float(temp_c))
-        total_acceleration *= f_temp
-        active_base_weights["temperature"] = settings.FUSION_WEIGHT_TEMPERATURE
+    # 2–4. Environmental & Weight Factors (shared pure evaluation helper)
+    env_summary = compute_environment_only_summary(
+        temp_c=temp_c,
+        pressure_hpa=pressure_hpa,
+        gas_res_ohm=gas_res_ohm,
+        daily_weight_loss_pct=daily_weight_loss_pct,
+        k_nominal=k_nominal,
+        r_baseline_ohm=r_baseline_ohm,
+    )
+    f_temp = env_summary["temperature_factor"]
+    f_transpiration = env_summary["transpiration_factor"]
+    f_voc = env_summary["voc_factor"]
+    gas_status_info = env_summary["gas_status_info"]
+    total_acceleration = env_summary["total_decay_multiplier"] or 1.0
 
-    # 3. Humidity
-    f_rh: Optional[float] = None
-    if rh_pct is not None:
-        f_rh = calculate_humidity_factor(float(rh_pct))
-        total_acceleration *= f_rh
-        active_base_weights["humidity"] = settings.FUSION_WEIGHT_HUMIDITY
-
-    # 4. Transpiration / Weight Loss
-    f_transpiration: Optional[float] = None
-    if daily_weight_loss_pct is not None:
-        f_transpiration = calculate_transpiration_factor(float(daily_weight_loss_pct))
-        total_acceleration *= f_transpiration
-        active_base_weights["transpiration"] = settings.FUSION_WEIGHT_TRANSPIRATION
-
-    # 5. Gas / VOC
-    f_voc: Optional[float] = None
-    gas_status_info: Dict[str, Any] = classify_gas_status(gas_res_ohm, r_baseline_ohm)
-    if gas_res_ohm is not None:
-        f_voc = calculate_voc_factor(float(gas_res_ohm), r_baseline=r_baseline_ohm)
-        total_acceleration *= f_voc
-        active_base_weights["voc_gas"] = settings.FUSION_WEIGHT_VOC
+    for k, flag, weight in (
+        ("temperature", f_temp is not None, settings.FUSION_WEIGHT_TEMPERATURE),
+        ("transpiration", f_transpiration is not None, settings.FUSION_WEIGHT_TRANSPIRATION),
+        ("voc_gas", f_voc is not None, settings.FUSION_WEIGHT_VOC),
+    ):
+        if flag:
+            active_base_weights[k] = weight
 
     # Dynamic weight renormalization across active signals
     weight_sum = sum(active_base_weights.values())
@@ -409,14 +453,9 @@ def predict_batch_shelf_life(
             "acceleration_factor": f_temp,
             "impact_summary": temp_status,
         },
-        "humidity": {
-            "value_pct": round(rh_pct, 1) if rh_pct is not None else None,
-            "stress_factor": f_rh,
-            "status": (
-                "Unavailable"
-                if rh_pct is None
-                else ("Optimal" if settings.RH_OPTIMAL_MIN <= rh_pct <= settings.RH_OPTIMAL_MAX else ("Mold Risk" if rh_pct > settings.RH_OPTIMAL_MAX else "Peel Dehydration"))
-            ),
+        "pressure": {
+            "value_hpa": round(pressure_hpa, 1) if pressure_hpa is not None else None,
+            "sensor": "BMP280",
         },
         "weight_loss": {
             "rate_pct_day": round(daily_weight_loss_pct, 1) if daily_weight_loss_pct is not None else None,

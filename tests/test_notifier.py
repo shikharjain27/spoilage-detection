@@ -106,10 +106,10 @@ def test_evaluate_and_notify_batches(test_db):
 
     # Prepare fusion outputs
     res_crit = fusion.predict_batch_shelf_life(
-        "B_CRIT", ripeness_stage=6.2, temp_c=31.0, rh_pct=85.0, gas_res_ohm=20000
+        "B_CRIT", ripeness_stage=6.2, temp_c=31.0, pressure_hpa=1012.0, gas_res_ohm=20000
     )
     res_stable = fusion.predict_batch_shelf_life(
-        "B_STABLE", ripeness_stage=2.0, temp_c=18.0, rh_pct=85.0, gas_res_ohm=45000
+        "B_STABLE", ripeness_stage=2.0, temp_c=18.0, pressure_hpa=1014.0, gas_res_ohm=45000
     )
 
     ranked = fusion.rank_batches([res_crit, res_stable])

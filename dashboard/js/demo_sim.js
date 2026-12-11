@@ -110,8 +110,6 @@ function renderSnapshot(snap) {
   // Climate offset labels & SMTP settings
   document.getElementById("sim-temp-off").value = rs.temp_offset_c || 0;
   document.getElementById("lbl-temp-off").textContent = `${rs.temp_offset_c >= 0 ? "+" : ""}${Number(rs.temp_offset_c || 0).toFixed(1)}°C`;
-  document.getElementById("sim-rh-off").value = rs.rh_offset_pct || 0;
-  document.getElementById("lbl-rh-off").textContent = `${rs.rh_offset_pct >= 0 ? "+" : ""}${Number(rs.rh_offset_pct || 0).toFixed(0)}%`;
 
   document.getElementById("sim-smtp-toggle").checked = Boolean(rs.live_smtp_enabled);
   if (document.activeElement !== document.getElementById("sim-smtp-email")) {
@@ -172,7 +170,9 @@ function renderSnapshot(snap) {
 
   // Room KPIs
   document.getElementById("sim-temp-val").textContent = ambient.temp_c !== null ? `${ambient.temp_c}°C` : "—";
-  document.getElementById("sim-rh-val").textContent = ambient.rh_pct !== null ? `${ambient.rh_pct}%` : "—";
+  document.getElementById("sim-pressure-val").textContent = ambient.pressure_hpa !== null && ambient.pressure_hpa !== undefined
+    ? `${ambient.pressure_hpa} hPa`
+    : "—";
   document.getElementById("sim-air-val").textContent = ambient.air_quality || "Normal";
   document.getElementById("sim-air-badge").textContent = `Air: ${ambient.air_quality || "Normal"}`;
   document.getElementById("sim-gas-sub").textContent = ambient.gas_res_ohm
@@ -362,16 +362,14 @@ function bindEvents() {
 
   const applyClimate = async () => {
     const temp_offset_c = Number(document.getElementById("sim-temp-off").value);
-    const rh_offset_pct = Number(document.getElementById("sim-rh-off").value);
     const res = await fetch("/api/demo/sim/control", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ temp_offset_c, rh_offset_pct }),
+      body: JSON.stringify({ temp_offset_c }),
     });
     if (res.ok) renderSnapshot(await res.json());
   };
   document.getElementById("sim-temp-off").addEventListener("change", applyClimate);
-  document.getElementById("sim-rh-off").addEventListener("change", applyClimate);
 
   document.getElementById("btn-save-smtp").addEventListener("click", async () => {
     const live_smtp_enabled = document.getElementById("sim-smtp-toggle").checked;

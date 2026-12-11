@@ -52,7 +52,7 @@ def test_missing_signal_renormalization_and_null_rsl():
         "B_NOVIS",
         ripeness_stage=None,
         temp_c=26.0,
-        rh_pct=82.0,
+        pressure_hpa=1013.2,
         gas_res_ohm=40000.0,
     )
     assert no_vis.assessment_completeness == "INCOMPLETE_VISION_PENDING"
@@ -96,7 +96,7 @@ def test_null_days_left_in_api_endpoints(client):
     client.post("/api/telemetry/simulated", json={
         "ts": sensor_sim.simulated_time.isoformat(),
         "temp_c": 29.0,
-        "rh_pct": 84.0,
+        "pressure_hpa": 1012.5,
         "gas_res_ohm": 38000.0,
     })
     ranking2 = client.get("/api/ranking").json()

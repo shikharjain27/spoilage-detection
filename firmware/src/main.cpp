@@ -3,15 +3,19 @@
  * Project: Post-Harvest Spoilage Prediction & Sell-First Advisor
  *
  * Finalized Hardware Pinout (Default env: esp32cam_usb_serial — Single-Batch USB Serial):
- * - I2C Bus (BME680 Ambient Sensor): SDA on GPIO 13, SCL on GPIO 14
+ * - I2C Bus (BMP280 Temp + Barometric Pressure, 3.3V): SDA on GPIO 13, SCL on GPIO 14
+ * - Analog VOC Gas Sensor (MQ-135 AO via 10k + 10k 5V->2.5V divider): GPIO 15 (ADC2_CH3)
  * - Load Cell (1x HX711, Batch B1):
  *     Clock (SCK): GPIO 12
  *     Data Out (DT): GPIO 16
- * - UART0 USB Serial Bridge (via USB-to-TTL): GPIO 1 (U0TXD), GPIO 3 (U0RXD)
+ * - UART0 USB Serial Bridge (via ESP32-CAM-MB): GPIO 1 (U0TXD), GPIO 3 (U0RXD)
  * - Camera (OV2640): Standard AI-Thinker DVP Pinout
+ * - IMPORTANT: Keep microSD card slot EMPTY (shares GPIO 12, 13, 14, 15).
  *
  * Optional Legacy/Multi-Batch Wi-Fi Mode (env: esp32cam, without TRANSPORT_USB_SERIAL):
  * - Adds Load Cell B2 on GPIO 1 and B3 on GPIO 3 (shared SCK on GPIO 12)
+ * - Note: On ESP32, ADC2 (GPIO 15) cannot be read while Wi-Fi is active; use an I2C ADC
+ *   (e.g. ADS1115) for MQ-135 if deploying in Wi-Fi/MQTT mode.
  * - MQTT: Publishes telemetry & weights to Mosquitto broker
  * - HTTP: Uploads wide composite JPEG frames to /upload/composite
  */
@@ -21,7 +25,7 @@
 #include <ArduinoJson.h>
 #include "esp_camera.h"
 #include <Adafruit_Sensor.h>
-#include <Adafruit_BME680.h>
+#include <Adafruit_BMP280.h>
 #include "HX711.h"
 
 #ifdef TRANSPORT_USB_SERIAL
@@ -42,11 +46,19 @@ const char* SERVER_UPLOAD = "http://192.168.1.100:8000/upload/composite";
 // --- Pin Allocations ---
 #define I2C_SDA_PIN       13
 #define I2C_SCL_PIN       14
+#define MQ135_ADC_PIN     15
 
 #define HX711_SHARED_SCK  12
 #define HX711_DOUT_B1     16
 #define HX711_DOUT_B2     1
 #define HX711_DOUT_B3     3
+
+// --- MQ-135 Electrical & Divider Constants ---
+// 10 kOhm (top, AO -> GPIO 15) + 10 kOhm (bottom, GPIO 15 -> GND) => V_ao = 2.0 * V_adc
+const float MQ135_DIVIDER_RATIO = 2.0f;
+const float MQ135_VCC_V         = 5.0f;
+const float MQ135_RL_OHM        = 10000.0f;  // Standard 10 kOhm load resistor (adjust if board uses 1 kOhm)
+const int   MQ135_SAMPLES       = 16;
 
 // AI-Thinker ESP32-CAM Pin Definitions
 #define PWDN_GPIO_NUM     32
@@ -71,7 +83,8 @@ const char* SERVER_UPLOAD = "http://192.168.1.100:8000/upload/composite";
 WiFiClient espClient;
 PubSubClient mqttClient(espClient);
 #endif
-Adafruit_BME680 bme(&Wire);
+Adafruit_BMP280 bmp(&Wire);
+bool bmpReady = false;
 
 HX711 scaleB1;
 #ifndef TRANSPORT_USB_SERIAL
@@ -98,6 +111,7 @@ unsigned long lastImageTime = 0;
 // --- Function Declarations ---
 void initCamera();
 void initSensors();
+float readMq135ResistanceOhm();
 void connectWiFi();
 void reconnectMQTT();
 void publishAmbientTelemetry();
@@ -108,7 +122,7 @@ void setup() {
     // Note: Serial is available before re-purposing GPIO 1 and 3 in Wi-Fi multi-batch mode
     Serial.begin(115200);
     delay(1000);
-    Serial.println("\n[NODE] Booting Smart Post-Harvest Node...");
+    Serial.println("\n[NODE] Booting Smart Post-Harvest Node (ESP32-CAM + BMP280 + MQ-135 + HX711)...");
 
 #ifndef TRANSPORT_USB_SERIAL
     connectWiFi();
@@ -120,12 +134,15 @@ void setup() {
 
 void loop() {
 #ifdef TRANSPORT_USB_SERIAL
-    // Handle on-demand CAPTURE command from Ubuntu Python serial bridge
+    // Handle on-demand commands from Python serial bridge or Serial Monitor
     if (Serial.available()) {
         String cmd = Serial.readStringUntil('\n');
         cmd.trim();
         if (cmd.equalsIgnoreCase("CAPTURE")) {
             captureAndUploadFrame();
+        } else if (cmd.equalsIgnoreCase("TARE")) {
+            scaleB1.tare();
+            Serial.println("[HX711] Tare complete.");
         }
     }
 
@@ -222,19 +239,36 @@ void initSensors() {
     // 1. Initialize I2C bus on GPIO 13 (SDA) and GPIO 14 (SCL)
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 
-    // 2. Initialize BME680
-    if (!bme.begin(0x77, &Wire) && !bme.begin(0x76, &Wire)) {
-        Serial.println("[BME] Could not find BME680 sensor! Check wiring.");
+    // 2. Initialize BMP280 (try 0x76 then 0x77)
+    if (bmp.begin(0x76)) {
+        bmpReady = true;
+        Serial.println("[BMP280] Found at I2C 0x76.");
+    } else if (bmp.begin(0x77)) {
+        bmpReady = true;
+        Serial.println("[BMP280] Found at I2C 0x77.");
     } else {
-        bme.setTemperatureOversampling(BME680_OS_8X);
-        bme.setHumidityOversampling(BME680_OS_2X);
-        bme.setPressureOversampling(BME680_OS_4X);
-        bme.setIIRFilterSize(BME680_FILTER_SIZE_3);
-        bme.setGasHeater(320, 150); // 320°C for 150 ms
-        Serial.println("[BME] BME680 initialized.");
+        bmpReady = false;
+        Serial.println("[BMP280] Could not find BMP280 sensor at 0x76 or 0x77! Check SDA(13)/SCL(14)/CSB(3.3V).");
     }
 
-    // 3. Initialize Load Cell(s)
+    if (bmpReady) {
+        bmp.setSampling(
+            Adafruit_BMP280::MODE_NORMAL,
+            Adafruit_BMP280::SAMPLING_X2,
+            Adafruit_BMP280::SAMPLING_X16,
+            Adafruit_BMP280::FILTER_X16,
+            Adafruit_BMP280::STANDBY_MS_500
+        );
+    }
+
+    // 3. Initialize MQ-135 Analog ADC (GPIO 15 via 10k+10k divider)
+    analogReadResolution(12);
+    analogSetPinAttenuation(MQ135_ADC_PIN, ADC_11db);
+    uint32_t bootMv = analogReadMilliVolts(MQ135_ADC_PIN);
+    Serial.printf("[MQ135] ADC GPIO %d initialized (boot divider read: %u mV, Rs=%.0f Ohm).\n",
+                  MQ135_ADC_PIN, bootMv, readMq135ResistanceOhm());
+
+    // 4. Initialize Load Cell(s)
     scaleB1.begin(HX711_DOUT_B1, HX711_SHARED_SCK);
     scaleB1.set_scale(CALIBRATION_B1);
     scaleB1.tare();
@@ -252,6 +286,22 @@ void initSensors() {
 
     Serial.println("[HX711] 3-Batch Load Cells initialized.");
 #endif
+}
+
+float readMq135ResistanceOhm() {
+    uint32_t sumMv = 0;
+    for (int i = 0; i < MQ135_SAMPLES; i++) {
+        sumMv += analogReadMilliVolts(MQ135_ADC_PIN);
+        delay(2);
+    }
+    float avgAdcV = (sumMv / (float)MQ135_SAMPLES) / 1000.0f;
+    float vAo = avgAdcV * MQ135_DIVIDER_RATIO;
+    // Clamp V_ao away from 0V / Vcc rails to avoid division by zero or negative Rs
+    if (vAo < 0.05f) vAo = 0.05f;
+    if (vAo > 4.95f) vAo = 4.95f;
+    float rsOhm = MQ135_RL_OHM * ((MQ135_VCC_V - vAo) / vAo);
+    if (rsOhm < 100.0f) rsOhm = 100.0f;
+    return rsOhm;
 }
 
 #ifndef TRANSPORT_USB_SERIAL
@@ -293,31 +343,40 @@ void reconnectMQTT() {
 // --- Data Transmission Routines ---
 
 void publishAmbientTelemetry() {
-    if (!bme.performReading()) {
-        Serial.println("[BME] Failed to perform reading.");
+    if (!bmpReady) {
+        Serial.println("[BMP280] Sensor not initialized; skipping telemetry packet.");
         return;
     }
+
+    float tempC = bmp.readTemperature();
+    float pressureHpa = bmp.readPressure() / 100.0f;
+    if (isnan(tempC) || isnan(pressureHpa)) {
+        Serial.println("[BMP280] Failed to read valid temperature/pressure.");
+        return;
+    }
+
+    float gasResOhm = readMq135ResistanceOhm();
 
 #ifdef TRANSPORT_USB_SERIAL
     float weight = scaleB1.is_ready() ? scaleB1.get_units(5) : 0.0;
     if (weight < 0) weight = 0.0;
 
     StaticJsonDocument<256> doc;
-    doc["type"]        = "telemetry";
-    doc["temp_c"]      = round(bme.temperature * 100.0) / 100.0;
-    doc["rh_pct"]      = round(bme.humidity * 100.0) / 100.0;
-    doc["gas_res_ohm"] = (long)bme.gas_resistance;
-    doc["weight_g"]    = round(weight * 10.0) / 10.0;
+    doc["type"]         = "telemetry";
+    doc["temp_c"]       = round(tempC * 100.0) / 100.0;
+    doc["pressure_hpa"] = round(pressureHpa * 10.0) / 10.0;
+    doc["gas_res_ohm"]  = (long)round(gasResOhm);
+    doc["weight_g"]     = round(weight * 10.0) / 10.0;
 
     serializeJson(doc, Serial);
     Serial.println();
 #else
-    StaticJsonDocument<200> doc;
+    StaticJsonDocument<256> doc;
     // Format timestamp or leave ISO generation to server
-    doc["ts"]          = "2026-10-05T10:30:00Z";
-    doc["temp_c"]      = round(bme.temperature * 100.0) / 100.0;
-    doc["rh_pct"]      = round(bme.humidity * 100.0) / 100.0;
-    doc["gas_res_ohm"] = (long)bme.gas_resistance;
+    doc["ts"]           = "2026-10-05T10:30:00Z";
+    doc["temp_c"]       = round(tempC * 100.0) / 100.0;
+    doc["pressure_hpa"] = round(pressureHpa * 10.0) / 10.0;
+    doc["gas_res_ohm"]  = (long)round(gasResOhm);
 
     char buffer[256];
     serializeJson(doc, buffer);

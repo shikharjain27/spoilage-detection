@@ -787,7 +787,7 @@ body[data-stage="3"] .hero-title em {
 
 .fusion-legend {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 8px;
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -812,8 +812,7 @@ body[data-stage="3"] .hero-title em {
 .fusion-legend span:nth-child(1) i { background: #D4572B; }
 .fusion-legend span:nth-child(2) i { background: #3F7D32; }
 .fusion-legend span:nth-child(3) i { background: #5B93BA; }
-.fusion-legend span:nth-child(4) i { background: #F9A825; }
-.fusion-legend span:nth-child(5) i { background: #8A5A44; }
+.fusion-legend span:nth-child(4) i { background: #8A5A44; }
 
 /* Hairline-Divided Hardware Spec Footer */
 .card-specs {

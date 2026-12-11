@@ -13,12 +13,14 @@ The system is a hybrid IoT edge and edge-server platform designed to monitor sto
 ```mermaid
 flowchart TD
     subgraph Hardware_Node["Finalized Physical Hardware Node (ESP32-CAM USB Serial)"]
-        BME[BME680 - Ambient Temp, RH, Gas]
+        BMP[BMP280 - Ambient Temp, Pressure]
+        MQ[MQ-135 - VOC Gas via 10k+10k Divider]
         HX1[1x 5kg Load Cell + HX711]
         CAM[OV2640 Overhead Camera]
-        ESP[ESP32-CAM MCU]
+        ESP[ESP32-CAM MCU + MB Module]
 
-        BME -->|I2C: GPIO 13, 14| ESP
+        BMP -->|I2C: GPIO 13, 14| ESP
+        MQ -->|ADC2: GPIO 15| ESP
         HX1 -->|DT: GPIO 16, SCK: GPIO 12| ESP
         CAM -->|DVP Bus| ESP
     end
@@ -79,14 +81,15 @@ The ESP32-CAM (AI-Thinker module) has extreme pin constraints because the OV2640
 
 | Pin | Function | Connected Component | Notes |
 |---|---|---|---|
-| **GPIO 14** | I2C SCL | BME680 SCL | Pull-up resistor (4.7 kΩ) to 3.3V if breakout lacks onboard pull-up |
-| **GPIO 13** | I2C SDA | BME680 SDA | Pull-up resistor (4.7 kΩ) to 3.3V if breakout lacks onboard pull-up |
+| **GPIO 14** | I2C SCL | BMP280 SCL | Pull-up resistor (4.7 kΩ) to 3.3V if breakout lacks onboard pull-up |
+| **GPIO 13** | I2C SDA | BMP280 SDA | Pull-up resistor (4.7 kΩ) to 3.3V if breakout lacks onboard pull-up |
+| **GPIO 15** | ADC2_CH3 | MQ-135 `AO` (via `10 kΩ + 10 kΩ` divider) | Drops 5V `AO` to 0–2.5V safe for 3.3V ESP32 GPIO; keep microSD slot empty |
 | **GPIO 12** | Clock (SCK) | HX711 #1 SCK | Drives the single-batch load cell amplifier |
 | **GPIO 16** | Data (DOUT) | HX711 #1 DOUT (Batch 1) | Free GPIO on ESP32-CAM |
-| **GPIO 1 (U0TXD)** | UART0 TX | USB-to-TTL RXD | Reserved for USB Serial JSON + Base64 JPEG streaming |
-| **GPIO 3 (U0RXD)** | UART0 RX | USB-to-TTL TXD | Reserved for USB Serial (`CAPTURE` commands + flashing) |
+| **GPIO 1 (U0TXD)** | UART0 TX | ESP32-CAM-MB RX | Reserved for USB Serial JSON + Base64 JPEG streaming |
+| **GPIO 3 (U0RXD)** | UART0 RX | ESP32-CAM-MB TX | Reserved for USB Serial (`CAPTURE`/`TARE` commands + flashing) |
 | **GPIO 4** | Onboard Flash | Built-in LED (optional) | Can leave off and use a reused household desk lamp |
-| **5V / GND** | Power | Power Rail | Powered via laptop USB through the USB-to-TTL adapter (or 5V adapter) |
+| **5V / GND** | Power | Power Rail | Powered via laptop USB through the ESP32-CAM-MB (or 5V 2A phone charger if MQ-135 browns out USB) |
 
 > [!NOTE]
 > **Optional Legacy 3-Batch Wi-Fi Mode (`esp32cam` env):** If scaled to 3 physical load cells over Wi-Fi/MQTT, `HX711 #2 (B2)` and `HX711 #3 (B3)` attach to `GPIO 1` and `GPIO 3` (sharing `SCK` on `GPIO 12`) and must be unplugged while flashing via FTDI. The finalized single-node rig keeps `GPIO 1`/`3` strictly on USB Serial.
@@ -117,7 +120,7 @@ erDiagram
         int id PK
         datetime ts
         float temp_c
-        float rh_pct
+        float pressure_hpa
         float gas_res_ohm
         float co2_ppm "Optional / simulated"
     }
@@ -189,30 +192,22 @@ Because labeled training data for end-to-end multi-modal deep learning is limite
    Remaining ripeness potential to reach the spoilage threshold ($\text{Stage}_{max} = 7$):
    $$\Delta S = \max(0.1, \; 7.0 - \text{Continuous Stage})$$
 
-2. **Temperature Acceleration Factor ($Q_{10}$ Model):**
-   Biological respiration rate doubles approximately every $10^\circ C$ above baseline reference ($T_{ref} = 20^\circ C$):
-   $$f_T = 2.0^{\frac{T - 20}{10}}$$
+2. **Temperature Acceleration Factor ($Q_{10}$ Model — BMP280):**
+   Biological respiration rate doubles approximately every $10^\circ C$ above baseline reference ($T_{ref} = 20^\circ C$), with chilling-injury stress below $12^\circ C$:
+   $$f_T = 2.0^{\frac{T - 20}{10}} \quad (T \ge 12^\circ C)$$
 
-3. **Humidity Stress Factor ($f_{RH}$):**
-   Optimal storage humidity is $85\%–90\%$. Deviation accelerates decay or drying:
-   $$f_{RH} = \begin{cases} 
-   1.0 + 0.02 \times (RH - 90) & \text{if } RH > 90 \text{ (mold/spoilage risk)} \\
-   1.0 & \text{if } 80 \le RH \le 90 \text{ (optimal)} \\
-   1.0 + 0.015 \times (80 - RH) & \text{if } RH < 80 \text{ (water loss stress)}
-   \end{cases}$$
-
-4. **Moisture Transpiration Factor ($f_W$):**
+3. **Moisture Transpiration Factor ($f_W$ — HX711):**
    Calculated from recent weight loss rate ($\%/\text{day}$):
    $$\text{Rate}_W = \frac{W(t_0) - W(t)}{W(t_0)} \times \frac{24}{\Delta t_{\text{hours}}} \times 100$$
    $$f_W = 1.0 + 0.1 \times \max(0, \, \text{Rate}_W - 1.5)$$
 
-5. **VOC / Ethylene Emission Factor ($f_{VOC}$):**
-   BME680 gas resistance $R_{gas}$ decreases as VOCs/ethylene accumulate. Using log ratio against clean baseline $R_{base}$:
-   $$f_{VOC} = \max\left(1.0, \; 1.0 + 0.5 \times \ln\left(\frac{R_{base}}{R_{gas}}\right)\right)$$
+4. **VOC / Ethylene Emission Factor ($f_{VOC}$ — MQ-135):**
+   MQ-135 $\text{SnO}_2$ sensor resistance $R_s$ (computed from the divided `AO` voltage) decreases as VOCs/ethylene accumulate. Using log ratio against clean-air baseline $R_{0}$:
+   $$f_{VOC} = \max\left(1.0, \; 1.0 + 0.5 \times \ln\left(\frac{R_0}{R_s}\right)\right)$$
 
-6. **Predicted Remaining Shelf Life (RSL in Days):**
-   $$RSL = \frac{\Delta S}{k_{nominal} \cdot f_T \cdot f_{RH} \cdot f_W \cdot f_{VOC}}$$
-   *(where $k_{nominal} \approx 0.8 \text{ stages/day}$ at $20^\circ C$ and $85\% RH$).*
+5. **Predicted Remaining Shelf Life (RSL in Days):**
+   $$RSL = \frac{\Delta S}{k_{nominal} \cdot f_T \cdot f_W \cdot f_{VOC}}$$
+   *(where $k_{nominal} \approx 0.85 \text{ stages/day}$ at $20^\circ C$; BMP280 barometric pressure is logged for environmental context and humidity has been removed).*
 
 ---
 
@@ -242,5 +237,5 @@ FastAPI server runs on port `8000`:
 - `GET /api/batches/{batch_id}/history`: Batch weight loss and ripeness progression.
 - `POST /upload/{batch_id}`: Multipart image upload for individual batch.
 - `POST /upload/composite`: Multipart upload for wide camera shot (auto-cropped).
-- `POST /api/simulation/control`: Update digital twin parameters (slider temperature, humidity, fast-forward rate).
+- `POST /api/simulation/control`: Update digital twin parameters (slider temperature, fast-forward rate).
 - `GET /ws/live`: WebSocket streaming real-time telemetry and ranking changes to the dashboard.

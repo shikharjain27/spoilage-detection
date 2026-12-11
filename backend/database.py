@@ -96,6 +96,53 @@ def _migrate_vendor_scoping_columns(engine_to_use) -> None:
                 conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN vendor_id VARCHAR(36)"))
 
 
+def _migrate_ambient_telemetry_bmp280_mq135(engine_to_use) -> None:
+    """Migrate existing SQLite `ambient_telemetry` from BME680 (rh_pct) to BMP280+MQ135 (pressure_hpa)."""
+    if not str(engine_to_use.url).startswith("sqlite"):
+        return
+    with engine_to_use.begin() as conn:
+        cols = {c[1] for c in conn.execute(text("PRAGMA table_info(ambient_telemetry)")).fetchall()}
+        if not cols:
+            return
+        if "rh_pct" in cols:
+            has_vendor = "vendor_id" in cols
+            has_pressure = "pressure_hpa" in cols
+            conn.execute(text(
+                """
+                CREATE TABLE ambient_telemetry_new (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    vendor_id VARCHAR(36) REFERENCES vendors(id) ON DELETE CASCADE,
+                    ts DATETIME NOT NULL,
+                    temp_c FLOAT NOT NULL,
+                    pressure_hpa FLOAT,
+                    gas_res_ohm FLOAT NOT NULL,
+                    co2_ppm FLOAT,
+                    source VARCHAR(16)
+                )
+                """
+            ))
+            vendor_expr = "vendor_id" if has_vendor else "NULL"
+            pressure_expr = "pressure_hpa" if has_pressure else "NULL"
+            conn.execute(text(
+                f"""
+                INSERT INTO ambient_telemetry_new (
+                    id, vendor_id, ts, temp_c, pressure_hpa, gas_res_ohm, co2_ppm, source
+                )
+                SELECT
+                    id, {vendor_expr}, ts, temp_c, {pressure_expr}, gas_res_ohm, co2_ppm, source
+                FROM ambient_telemetry
+                """
+            ))
+            conn.execute(text("DROP TABLE ambient_telemetry"))
+            conn.execute(text("ALTER TABLE ambient_telemetry_new RENAME TO ambient_telemetry"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_ambient_telemetry_ts ON ambient_telemetry (ts)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_ambient_telemetry_vendor_id ON ambient_telemetry (vendor_id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ambient_ts ON ambient_telemetry (ts)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ambient_vendor_ts ON ambient_telemetry (vendor_id, ts)"))
+        elif "pressure_hpa" not in cols:
+            conn.execute(text("ALTER TABLE ambient_telemetry ADD COLUMN pressure_hpa FLOAT"))
+
+
 def init_db(engine_to_use=engine):
     """Create all tables in the database if they do not exist and apply lightweight migrations."""
     import backend.models  # noqa: F401 — ensure ORM tables are registered on Base.metadata
@@ -104,3 +151,4 @@ def init_db(engine_to_use=engine):
     _migrate_predictions_nullable_rsl(engine_to_use)
     _migrate_vision_assessment_columns(engine_to_use)
     _migrate_vendor_scoping_columns(engine_to_use)
+    _migrate_ambient_telemetry_bmp280_mq135(engine_to_use)

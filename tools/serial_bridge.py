@@ -41,13 +41,15 @@ def parse_serial_line(raw_line: str) -> Tuple[Optional[str], Optional[Dict[str, 
 
     pkt_type = data.get("type")
     if pkt_type == "telemetry":
-        return "telemetry", {
+        payload: Dict[str, Any] = {
             "temp_c": float(data["temp_c"]),
-            "rh_pct": float(data["rh_pct"]),
             "gas_res_ohm": float(data["gas_res_ohm"]),
             "weight_g": float(data["weight_g"]),
             "source_mode": "usb_serial",
         }
+        if data.get("pressure_hpa") is not None:
+            payload["pressure_hpa"] = float(data["pressure_hpa"])
+        return "telemetry", payload
     if pkt_type == "image":
         if data.get("encoding", "base64") != "base64":
             raise ValueError(f"Unsupported image encoding: {data.get('encoding')}")

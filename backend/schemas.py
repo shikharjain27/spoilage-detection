@@ -14,24 +14,24 @@ logger = logging.getLogger("backend_schemas")
 
 
 class AmbientTelemetry(BaseModel):
-    """Ambient telemetry payload shared across all batches."""
+    """Ambient telemetry payload shared across all batches (BMP280 + MQ-135)."""
     ts: datetime = Field(..., description="ISO 8601 UTC timestamp")
     temp_c: float = Field(
         ...,
         ge=settings.TEMP_MIN_C,
         le=settings.TEMP_MAX_C,
-        description="Ambient temperature in degrees Celsius",
+        description="Ambient temperature in degrees Celsius (BMP280)",
     )
-    rh_pct: float = Field(
-        ...,
-        ge=settings.RH_MIN_PCT,
-        le=settings.RH_MAX_PCT,
-        description="Relative humidity percentage (0-100)",
+    pressure_hpa: Optional[float] = Field(
+        None,
+        ge=settings.PRESSURE_MIN_HPA,
+        le=settings.PRESSURE_MAX_HPA,
+        description="Barometric pressure in hPa (BMP280)",
     )
     gas_res_ohm: float = Field(
         ...,
         gt=settings.GAS_RES_MIN_OHM,
-        description="Gas sensor resistance in Ohms",
+        description="MQ-135 VOC gas sensor resistance Rs in Ohms",
     )
     co2_ppm: Optional[float] = Field(None, description="Simulated/demo CO2 ppm reading")
     source: Optional[Literal["live", "recorded", "simulated"]] = Field(

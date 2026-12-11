@@ -17,7 +17,7 @@ const state = {
   meta: { mode: "recorded", last_updated: new Date().toISOString() },
   ranking: [],
   soldBatches: [],
-  ambient: { temp_c: 27, rh_pct: 68, air_quality: "Normal" },
+  ambient: { temp_c: 27, pressure_hpa: 1013.2, air_quality: "Normal" },
   alerts: [],
   batchDetail: null,
   charts: [],
@@ -316,10 +316,10 @@ function renderHome() {
             </div>
             <div class="room-item">
               <div class="room-val">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-                <span>${state.ambient.rh_pct !== null && state.ambient.rh_pct !== undefined ? `${state.ambient.rh_pct}%` : "—"}</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-3"/></svg>
+                <span>${state.ambient.pressure_hpa !== null && state.ambient.pressure_hpa !== undefined ? `${state.ambient.pressure_hpa} hPa` : "—"}</span>
               </div>
-              <div class="room-label">${window.t("label_humidity")}</div>
+              <div class="room-label">${window.t("label_pressure")}</div>
             </div>
             <div class="room-item">
               <div class="room-val">
@@ -443,7 +443,6 @@ function initDetailCharts(prefix) {
   ]);
   makeLine(`${prefix}chart-ambient`, c.ambient.map((p) => p.ts), [
     { label: "°C", data: c.ambient.map((p) => p.temp_c), borderColor: "#D32F2F", tension: 0.25 },
-    { label: "% RH", data: c.ambient.map((p) => p.rh_pct), borderColor: "#5B93BA", tension: 0.25 },
   ]);
 }
 

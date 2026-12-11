@@ -91,7 +91,7 @@ def log_ambient_telemetry(
         vendor_id=vendor_id,
         ts=telemetry.ts,
         temp_c=telemetry.temp_c,
-        rh_pct=telemetry.rh_pct,
+        pressure_hpa=telemetry.pressure_hpa,
         gas_res_ohm=telemetry.gas_res_ohm,
         co2_ppm=telemetry.co2_ppm,
         source=telemetry.source or "live",
@@ -427,7 +427,7 @@ def iter_telemetry_csv_chunks(
         "source",
         "mode",
         "temp_c",
-        "rh_pct",
+        "pressure_hpa",
         "gas_res_ohm",
         "gas_deviation_pct",
     ] + [f"weight_{b_id}_g" for b_id in batch_ids]
@@ -458,7 +458,7 @@ def iter_telemetry_csv_chunks(
                 src,
                 mode,
                 f"{row.temp_c:.2f}",
-                f"{row.rh_pct:.2f}",
+                f"{row.pressure_hpa:.1f}" if row.pressure_hpa is not None else "",
                 f"{row.gas_res_ohm:.1f}",
                 f"{dev_pct:.1f}",
             ]

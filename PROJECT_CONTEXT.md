@@ -10,7 +10,7 @@ deviating from it.
 ## 1. What this project is
 
 A low-cost prototype that monitors stored banana batches using environmental
-sensing (temperature, humidity, a gas/VOC reading) plus per-batch weight and
+sensing (temperature, barometric pressure, and a gas/VOC reading) plus per-batch weight and
 camera-based ripeness classification, fuses these into a **predicted remaining
 shelf life (in days)** per batch, ranks batches by urgency, and generates a
 plain-language **"Sell-First" recommendation** — which batch should be sold,
@@ -35,9 +35,9 @@ violating one of them, stop and flag it rather than quietly working around it.
   but the vision model, ripeness rubric, and decay-rate assumptions in this
   phase are banana-specific.
 - **Single physical sensor/camera node total (single-batch USB Serial bench rig finalized).**
-  The finalized physical build monitors **1 active physical batch (`B1`)** using `1× ESP32-CAM`, `1× BME680`, and `1× 5 kg load cell + HX711` (`GPIO 16`/`12`), streaming over **UART0 USB Serial (`GPIO 1`/`3`)** via `tools/serial_bridge.py` to `/demo/hardware`. Using 1 physical batch avoids the narrow FOV / tall-mount constraints of a single stock OV2640 lens across 3 trays and keeps `GPIO 1`/`3` free for USB Serial.
+  The finalized physical build monitors **1 active physical batch (`B1`)** using `1× ESP32-CAM + ESP32-CAM-MB`, `1× BMP280` (I2C `GPIO 13`/`14`), `1× MQ-135` (`GPIO 15` via `10 kΩ + 10 kΩ` divider), and `1× 5 kg load cell + HX711` (`GPIO 16`/`12`), streaming over **UART0 USB Serial (`GPIO 1`/`3`)** via `tools/serial_bridge.py` to `/demo/hardware`. Humidity (`rh_pct`) has been removed from the system.
   - Multi-batch (`B1–B3`) "Sell-First" ranking, composite ROI cropping, and simulation/core-product pipelines remain active in software (`/demo/sim` and `/app`); optional multi-batch Wi-Fi/MQTT firmware (`esp32cam` env) is kept for future/scaled deployments.
-  - Temperature/humidity/gas readings are **ambient, shared across batches** — don't design code that assumes per-batch climate readings.
+  - Temperature/pressure/gas readings are **ambient, shared across batches** — don't design code that assumes per-batch climate readings.
 - **No SCD40 / CO2 sensor.** Dropped for cost. Don't add CO2 fields to the
   live data contract (a `co2_ppm` field may still appear in simulated/demo
   data — see Section 6 — but do not assume live hardware provides it).
@@ -63,7 +63,7 @@ same backend**:
    proof the hardware genuinely works.
 2. **Interactive simulation mode.** A controllable "digital twin" layer in the
    dashboard lets a judge add virtual batches, fast-forward/scrub time, and
-   nudge temperature/humidity sliders, watching the ranking and
+   nudge temperature sliders, watching the ranking and
    recommendation update live. This is what makes the demo interactive and
    repeatable on command, instead of depending on biology cooperating on the
    day.
@@ -111,7 +111,7 @@ continuous live feed.
 
 | Layer | Function | Key components |
 |---|---|---|
-| Sensing | Ambient temp/humidity/gas + batch weight | ESP32-CAM (MCU + camera), BME680 (I2C GPIO 13/14), 1× 5 kg load cell + HX711 (GPIO 16/12) |
+| Sensing | Ambient temp/pressure/gas + batch weight | ESP32-CAM (MCU + camera), BMP280 (I2C GPIO 13/14), MQ-135 (GPIO 15 via 10k+10k divider), 1× 5 kg load cell + HX711 (GPIO 16/12) |
 | Vision | Capture close-up batch shot | ESP32-CAM (OV2640), reused household desk lamp, matte-white tray/paper background |
 | Transport | Move data to the server | Finalized rig: USB Serial (`GPIO 1/3` → `tools/serial_bridge.py` → HTTP POST); Optional/Core: Wi-Fi + MQTT + HTTP |
 | Processing | Store, run inference, fuse, rank | Laptop: FastAPI, SQLite (+ Mosquitto for Wi-Fi/MQTT), vision model, fusion model |
@@ -122,13 +122,14 @@ continuous live feed.
 | Component | Qty | Approx. cost (INR) | Notes |
 |---|---:|---:|---|
 | AI-Thinker ESP32-CAM (with OV2640) | 1 | 550–750 | MCU + camera |
-| USB-to-TTL Adapter (FTDI / CP2102 / CH340) | 1 | 120–180 | Flashing + live USB Serial bridge (leaves sensor GPIOs exposed) |
-| BME680 Breakout (Generic / CJMCU-680) | 1 | 735–850 | Temp, RH, gas resistance (`0x76`/`0x77`) |
+| ESP32-CAM-MB USB Programmer Module | 1 | 120–180 | Flashing + live USB Serial bridge (CH340) |
+| BMP280 Temperature & Pressure Breakout | 1 | 65–120 | Temp + barometric pressure (`0x76`/`0x77`, 3.3V I2C) |
+| MQ-135 Air Quality / VOC Sensor Module | 1 | 110–130 | Broad VOC / NH3 / aroma sensing (`AO` via 10k+10k divider) |
 | 5 kg Straight-Bar Load Cell (YZC-131) | 1 | 131–200 | Bare strain-gauge bar |
 | HX711 24-bit ADC Module | 1 | 45–60 | Load cell amplifier |
-| 400-pin Solderless Breadboard | 1 | 40–60 | Power/signal distribution without permanent splices |
+| 400-pin Solderless Breadboard | 1 | 40–60 | Power/signal distribution + 10k+10k divider |
 | DuPont Jumper Wires (M-M, M-F, F-F) | 1–2 packs | 50–100 | 2.54 mm header connections |
-| 4.7 kΩ Resistors (pack of 10) | 1 pack | 10–20 | I2C pull-ups if BME680 breakout lacks onboard pull-ups |
+| 10 kΩ & 4.7 kΩ Resistors | 1 pack | 10–20 | 10k+10k divider for MQ-135 `AO`; 4.7k backup I2C pull-ups |
 | M4 Screws, Nuts & Spacers/Washers | 4–6 pcs | 30–60 | Spaces load cell off base & top plate so bar can flex |
 | Basic 25W Soldering Iron + Solder Wire | 1 | 200–350 | For soldering 4 load-cell wires to HX711 + any unsoldered headers (skip if borrowed or soldered at a local repair shop for ₹20–₹50) |
 | Shipping / GST buffer | — | 100–200 | Single-supplier online order |
@@ -148,7 +149,7 @@ into 15-minute windows:**
 {
   "ts": "2026-10-05T10:30:00Z",
   "temp_c": 27.4,
-  "rh_pct": 68.2,
+  "pressure_hpa": 1013.2,
   "gas_res_ohm": 41250
 }
 ```
@@ -185,7 +186,7 @@ simulation batches, labels come from the chosen dataset's day index.
 |---|---|---|
 | Sensor nodes, firmware, data contract | Yes | Nothing |
 | Backend, database, dashboard, ranking logic | Yes | Nothing |
-| Produce profile (ideal temp/humidity, decay curve, shelf-life baseline) | No | Small config change |
+| Produce profile (ideal temp, decay curve, shelf-life baseline) | No | Small config change |
 | Vision model | Partly | Retrain final layer of the pretrained backbone on the new fruit's images |
 
 ---

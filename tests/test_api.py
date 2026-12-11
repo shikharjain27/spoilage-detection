@@ -87,7 +87,7 @@ def test_telemetry_ingestion_and_history(client):
     telemetry_payload = {
         "ts": now_iso,
         "temp_c": 29.5,
-        "rh_pct": 74.0,
+        "pressure_hpa": 1012.6,
         "gas_res_ohm": 38000.0,
         "co2_ppm": 520.0,
         "source": "simulated",
@@ -100,7 +100,7 @@ def test_telemetry_ingestion_and_history(client):
     assert get_res.status_code == 200
     latest = get_res.json()
     assert latest["temp_c"] == 29.5
-    assert latest["rh_pct"] == 74.0
+    assert latest["pressure_hpa"] == 1012.6
 
     # Retrieve history
     hist_res = client.get("/api/telemetry/history?hours=1.0")
@@ -164,7 +164,7 @@ def test_notification_endpoints(client):
 def test_simulation_controls_and_step(client):
     """Test adjusting digital twin sliders and stepping the simulation."""
     # Adjust sliders
-    ctrl_res = client.post("/api/simulation/control?temp_offset_c=5.0&rh_offset_pct=-8.0&time_multiplier=120.0")
+    ctrl_res = client.post("/api/simulation/control?temp_offset_c=5.0&time_multiplier=120.0")
     assert ctrl_res.status_code == 200
     ctrl_data = ctrl_res.json()
     assert ctrl_data["temp_offset_c"] == 5.0

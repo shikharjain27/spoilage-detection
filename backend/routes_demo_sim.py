@@ -64,7 +64,6 @@ class ScrubIn(BaseModel):
 
 class SimControlIn(BaseModel):
     temp_offset_c: Optional[float] = Field(None, ge=-15.0, le=20.0)
-    rh_offset_pct: Optional[float] = Field(None, ge=-40.0, le=40.0)
     speed_multiplier: Optional[float] = Field(None, ge=1.0, le=120.0)
     status: Optional[str] = None
 
@@ -134,8 +133,6 @@ async def update_simulation_controls(
 
     if payload.temp_offset_c is not None:
         state.temp_offset_c = float(payload.temp_offset_c)
-    if payload.rh_offset_pct is not None:
-        state.rh_offset_pct = float(payload.rh_offset_pct)
     if payload.speed_multiplier is not None:
         state.speed_multiplier = float(payload.speed_multiplier)
     if payload.status in ("idle", "playing", "paused", "completed"):

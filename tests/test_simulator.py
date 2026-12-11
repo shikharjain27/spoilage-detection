@@ -18,7 +18,7 @@ def test_ambient_sensor_simulator_contract():
 
     assert isinstance(reading, AmbientTelemetry)
     assert 15.0 <= reading.temp_c <= 40.0
-    assert 30.0 <= reading.rh_pct <= 98.0
+    assert 950.0 <= reading.pressure_hpa <= 1050.0
     assert 5000.0 <= reading.gas_res_ohm <= 50000.0
     assert reading.source == "simulated"
     assert reading.co2_ppm is not None
@@ -40,18 +40,17 @@ def test_ambient_sensor_time_acceleration():
 
 
 def test_ambient_sensor_perturbation():
-    """Verify judge interactive heating and humidity offsets."""
+    """Verify judge interactive heating offset."""
     t0 = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
     sim = AmbientSensorSimulator(start_time=t0, base_temp_c=25.0)
 
     r_normal = sim.step(real_dt_seconds=0.1)
 
     # Apply judge heating slider (+8.0 deg C)
-    sim.set_perturbation(temp_offset=8.0, rh_offset=-10.0)
+    sim.set_perturbation(temp_offset=8.0)
     r_perturbed = sim.step(real_dt_seconds=0.1)
 
     assert r_perturbed.temp_c >= r_normal.temp_c + 7.0
-    assert r_perturbed.rh_pct < r_normal.rh_pct
 
 
 def test_weight_simulator_all_batches():

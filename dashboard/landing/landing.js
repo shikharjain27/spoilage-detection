@@ -387,9 +387,10 @@ document.addEventListener("visibilitychange", () => {
     clearTimeout(tid);
     if (!res.ok) return;
     const data = await res.json();
-    if (typeof data.temp_c === "number" && typeof data.rh_pct === "number") {
+    if (typeof data.temp_c === "number") {
       const air = (data.air_quality || "Normal").toUpperCase();
-      roomEl.textContent = `ROOM ${data.temp_c.toFixed(1)}°C · ${Math.round(data.rh_pct)}% RH · AIR ${air}`;
+      const press = typeof data.pressure_hpa === "number" ? `${Math.round(data.pressure_hpa)} hPa · ` : "";
+      roomEl.textContent = `ROOM ${data.temp_c.toFixed(1)}°C · ${press}AIR ${air}`;
     }
   } catch (_) {
     // Graceful fallback stays rendered

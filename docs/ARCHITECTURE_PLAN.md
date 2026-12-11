@@ -33,7 +33,7 @@ flowchart TD
     Login --> CoreApp["Core Product Dashboard (/app)"]
 
     subgraph SectionA ["Section A: Single-Batch Hardware Tester"]
-        ESP["ESP32-CAM + BME680 + 1x HX711 (GPIO 16/12)"] -->|"USB Serial (/dev/ttyUSB0)"| SerialBridge["Python Serial Bridge (tools/serial_bridge.py)"]
+        ESP["ESP32-CAM + BMP280 + MQ-135 + 1x HX711"] -->|"USB Serial (/dev/ttyUSB0)"| SerialBridge["Python Serial Bridge (tools/serial_bridge.py)"]
         VirtualCLI["CLI Emulator (tools/virtual_hardware_node.py)"] -->|"1 Hz HTTP POST"| ApiA["/api/demo/hardware/*"]
         VirtualUI["In-UI Virtual Sensor & Photo Drawer"] -->|"HTTP POST"| ApiA
         SerialBridge -->|"HTTP POST"| ApiA
@@ -94,8 +94,9 @@ flowchart TD
 ### 4.1 Hardware & Firmware Stack (`firmware/platformio.ini` + `firmware/src/main.cpp`)
 - **Toolchain:** Keep **PlatformIO** (`espressif32`, `board = esp32cam`, `framework = arduino`) with pinned library dependencies.
 - **Physical Hardware Configuration (Single-Batch Bench):**
-  - **1× ESP32-CAM (AI-Thinker OV2640)**
-  - **1× BME680** on I2C (`SDA = GPIO 13`, `SCL = GPIO 14`)
+  - **1× ESP32-CAM (AI-Thinker OV2640) + ESP32-CAM-MB**
+  - **1× BMP280** on I2C (`SDA = GPIO 13`, `SCL = GPIO 14`)
+  - **1× MQ-135** on ADC2 (`AO` → `10 kΩ + 10 kΩ` divider → `GPIO 15`)
   - **1× Load Cell + HX711** (`DOUT = GPIO 16`, `SCK = GPIO 12`)
   - **`GPIO 1 (U0TXD)` and `GPIO 3 (U0RXD)` remain strictly reserved for UART0 USB Serial**, eliminating the existing pin conflict with `scaleB2`/`scaleB3`.
 - **USB Serial Bridge Protocol:**
@@ -103,7 +104,7 @@ flowchart TD
   - Over UART0 (`115200` baud, or `921600` if verified stable on the USB-UART adapter), the ESP32-CAM emits newline-delimited framed JSON packets:
     - **Sensor packet (~1 Hz or configurable interval):**
       ```json
-      {"type": "telemetry", "temp_c": 27.4, "rh_pct": 68.2, "gas_res_ohm": 41250, "weight_g": 1043.6}
+      {"type": "telemetry", "temp_c": 27.4, "pressure_hpa": 1013.2, "gas_res_ohm": 41250, "weight_g": 1043.6}
       ```
     - **Image packet (periodic or on button/serial command `CAPTURE`):**
       ```json
@@ -119,9 +120,9 @@ flowchart TD
 When no ESP32-CAM is attached to `/dev/ttyUSB*`, both fallbacks target the **exact same `/api/demo/hardware/*` endpoints**:
 1. **In-UI "Virtual Sensor / Upload Photo" Drawer (`/demo/hardware`):**
    - Upload any local banana image (drag-and-drop or file picker) → sends multipart JPEG to `POST /api/demo/hardware/image`.
-   - Sliders / numeric inputs for **Temperature (°C)**, **Humidity (%)**, **Gas Resistance (Ω)**, and **Weight (g)** → sends payload to `POST /api/demo/hardware/telemetry`.
+   - Sliders / numeric inputs for **Temperature (°C)**, **Pressure (hPa)**, **Gas Resistance (Ω)**, and **Weight (g)** → sends payload to `POST /api/demo/hardware/telemetry`.
 2. **CLI Hardware Emulator (`python -m tools.virtual_hardware_node`):**
-   - Streams realistic 1 Hz sensor packets (with optional `--stage`, `--temp`, `--rh`, `--image` flags) directly to `/api/demo/hardware/telemetry` and `/api/demo/hardware/image` for end-to-end terminal testing without physical hardware.
+   - Streams realistic 1 Hz sensor packets (with optional `--stage`, `--temp`, `--pressure`, `--image` flags) directly to `/api/demo/hardware/telemetry` and `/api/demo/hardware/image` for end-to-end terminal testing without physical hardware.
 
 ### 4.3 Evaluation & Pure In-Memory Isolation
 - **Storage:** `HardwareTestSessionStore` singleton in FastAPI memory:
@@ -129,7 +130,7 @@ When no ESP32-CAM is attached to `/dev/ttyUSB*`, both fallbacks target the **exa
   - **Zero writes to `data/spoilage.db` or `data/sim_replay.db`.**
 - **Evaluation Logic:**
   - Runs `vision_classifier.classify_image()` on the latest frame.
-  - Evaluates immediate spoilage via `fusion.predict_batch_shelf_life()` using the latest `(temp_c, rh_pct, gas_res_ohm)` and weight history (if weight loss rate is not yet available from the short session, `fusion.py`'s missing-signal renormalization omits transpiration without fabricating `0.0`).
+  - Evaluates immediate spoilage via `fusion.predict_batch_shelf_life()` using the latest `(temp_c, pressure_hpa, gas_res_ohm)` and weight history (if weight loss rate is not yet available from the short session, `fusion.py`'s missing-signal renormalization omits transpiration without fabricating `0.0`).
   - Exposes `POST /api/demo/hardware/reset` to clear the rolling buffer and gas warm-up state cleanly between bench tests.
 
 ---
@@ -149,11 +150,11 @@ data/runs/<run_id>/
 ```
 
 - **Default Packaged Dataset (`data/runs/chuquimarca_5day/`):** Built from held-out test images listed in `vision/models/split_manifest.json` (zero training-set leakage from `vision/models/rf_cavendish_v1.joblib`) paired with realistic multi-day environmental & weight-loss trajectories across 3 contrasting batches (e.g., firm green, mid-turning, and fast-transpiring ripe).
-- **Drop-In Swappability:** `manifest.json` stores raw sensor readings (`ts`, `temp_c`, `rh_pct`, `gas_res_ohm`), per-batch `weight_g`, and relative `image_file` paths—identical in shape to real hardware ingestion logs. Dropping a real captured run into `data/runs/<my_real_run>/` makes it immediately selectable in `/demo/sim`.
+- **Drop-In Swappability:** `manifest.json` stores raw sensor readings (`ts`, `temp_c`, `pressure_hpa`, `gas_res_ohm`), per-batch `weight_g`, and relative `image_file` paths—identical in shape to real hardware ingestion logs. Dropping a real captured run into `data/runs/<my_real_run>/` makes it immediately selectable in `/demo/sim`.
 
 ### 5.2 Tick-by-Tick Live Pipeline Execution
 - When `/demo/sim` plays (`1x`, `5x`, `10x`, `60x` or `1 checkpoint/sec`, plus **Play / Pause / Scrub / Reset**):
-  1. The replay engine advances to the next raw checkpoint in `manifest.json` (plus optional live "what-if" temperature/humidity perturbation offsets if toggled).
+  1. The replay engine advances to the next raw checkpoint in `manifest.json` (plus optional live "what-if" temperature perturbation offset if toggled).
   2. Feeds the checkpoint's ambient reading, batch weights, and **real banana photos** through the **live** `vision_classifier.classify_image()` + `apply_temporal_smoothing()`, `fusion.predict_batch_shelf_life()`, and `fusion.rank_batches()` functions.
   3. **Important UI Fix:** Batch cards and detail views in `/demo/sim` render the **actual synchronized banana ripening photos** from the replay checkpoint (served via `/api/demo/sim/runs/<run_id>/images/<file>`), replacing the static `/static/assets/banana_stage_*.svg` placeholders.
 
@@ -215,7 +216,7 @@ Add multi-tenant vendor isolation across the Core Product schema:
    - Add `backend/sim_database.py` (separate SQLAlchemy engine/session for `data/sim_replay.db`).
    - Add `backend/demo_hw_store.py` (thread-safe in-memory `HardwareTestSessionStore` for Section A).
 2. **Firmware & Hardware Bridge (Section A):**
-   - Update `firmware/src/main.cpp` with `-DTRANSPORT_USB_SERIAL` mode: 1× BME680 (GPIO 13/14), 1× HX711 (GPIO 16/12), OV2640 camera, UART0 (`GPIO 1/3`) reserved for USB Serial JSON + Base64 JPEG framing.
+   - Update `firmware/src/main.cpp` with `-DTRANSPORT_USB_SERIAL` mode: 1× BMP280 (GPIO 13/14), 1× MQ-135 (GPIO 15 via 10k+10k divider), 1× HX711 (GPIO 16/12), OV2640 camera, UART0 (`GPIO 1/3`) reserved for USB Serial JSON + Base64 JPEG framing.
    - Create `tools/serial_bridge.py` (`/dev/ttyUSB*` → `/api/demo/hardware/*`).
    - Create `tools/virtual_hardware_node.py` (1 Hz CLI hardware emulator for unplugged testing).
 3. **Section A Backend & Frontend (`/demo/hardware`):**

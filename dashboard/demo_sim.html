@@ -31,11 +31,9 @@
       <span class="wordmark">SELL-FIRST</span>
     </a>
 
-    <nav class="nav-center" aria-label="Workspace switcher">
-      <a href="/" class="nav-link">Overview</a>
+    <nav class="nav-center" aria-label="Demo mode switcher">
       <a href="/demo/hardware" class="nav-link">Live Hardware</a>
-      <a href="/demo/sim" class="nav-link is-active" aria-current="page">End-to-End Sim</a>
-      <a href="/app" class="nav-link">Vendor App</a>
+      <a href="/demo/sim" class="nav-link is-active" aria-current="page">Dataset Simulator</a>
     </nav>
 
     <div class="droite header-control-row">
@@ -44,12 +42,11 @@
     </div>
   </header>
 
-  <!-- Mobile Suite Switcher (<= 1024px) -->
-  <nav class="mobile-suite-nav" aria-label="Mobile workspace switcher">
-    <div class="mobile-suite-pills">
+  <!-- Mobile Demo Mode Switcher (<= 1024px) -->
+  <nav class="mobile-suite-nav" aria-label="Mobile demo mode switcher">
+    <div class="mobile-suite-pills mobile-suite-pills--2">
       <a href="/demo/hardware" class="mobile-suite-link">Live Hardware</a>
-      <a href="/demo/sim" class="mobile-suite-link is-active">End-to-End Sim</a>
-      <a href="/app" class="mobile-suite-link">Vendor App</a>
+      <a href="/demo/sim" class="mobile-suite-link is-active">Dataset Simulator</a>
     </div>
   </nav>
 
@@ -91,9 +88,6 @@
           <div class="climate-sliders">
             <label class="card-sub">Temp offset: <strong id="lbl-temp-off">+0.0°C</strong>
               <input type="range" id="sim-temp-off" min="-10" max="15" step="1" value="0">
-            </label>
-            <label class="card-sub">RH offset: <strong id="lbl-rh-off">+0%</strong>
-              <input type="range" id="sim-rh-off" min="-25" max="25" step="5" value="0">
             </label>
           </div>
         </details>
@@ -145,15 +139,15 @@
             <div class="kpi-tile">
               <div class="kpi-label"><span>Temp</span></div>
               <div class="kpi-val" id="sim-temp-val">—</div>
-              <div class="kpi-base">Target 14–20°C</div>
+              <div class="kpi-base">BMP280 · Target 14–20°C</div>
             </div>
             <div class="kpi-tile">
-              <div class="kpi-label"><span>Humidity</span></div>
-              <div class="kpi-val" id="sim-rh-val">—</div>
-              <div class="kpi-base">Optimal 80–90%</div>
+              <div class="kpi-label"><span>Pressure</span></div>
+              <div class="kpi-val" id="sim-pressure-val">—</div>
+              <div class="kpi-base">BMP280 Barometric</div>
             </div>
             <div class="kpi-tile">
-              <div class="kpi-label"><span>Air</span><span class="tip-btn" id="sim-gas-tip" title="BME680 VOC deviation">?</span></div>
+              <div class="kpi-label"><span>Air</span><span class="tip-btn" id="sim-gas-tip" title="MQ-135 VOC deviation">?</span></div>
               <div class="kpi-val" id="sim-air-val">—</div>
               <div class="kpi-base" id="sim-gas-sub">— kΩ</div>
             </div>

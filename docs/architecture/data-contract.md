@@ -15,7 +15,7 @@ This document defines the frozen data exchange formats between the sensing layer
 {
   "ts": "2026-10-05T10:30:00Z",
   "temp_c": 27.4,
-  "rh_pct": 68.2,
+  "pressure_hpa": 1013.2,
   "gas_res_ohm": 41250
 }
 ```
@@ -24,9 +24,9 @@ This document defines the frozen data exchange formats between the sensing layer
 | Field | Type | Unit | Description |
 |---|---|---|---|
 | `ts` | string (ISO 8601 UTC) | — | Timestamp of sensor reading |
-| `temp_c` | float | °C | Ambient temperature measured by BME680 |
-| `rh_pct` | float | % | Relative humidity measured by BME680 |
-| `gas_res_ohm` | integer / float | Ohms ($\Omega$) | Gas sensor resistance measured by BME680 (lower = higher VOCs/ethylene) |
+| `temp_c` | float | °C | Ambient temperature measured by BMP280 |
+| `pressure_hpa` | float (optional) | hPa | Barometric pressure measured by BMP280 |
+| `gas_res_ohm` | integer / float | Ohms ($\Omega$) | MQ-135 sensor resistance $R_s$ (lower = higher VOCs/ethylene) |
 
 ---
 
@@ -74,7 +74,7 @@ For simulation and demo replay tracks, payloads may include optional metadata fi
 {
   "ts": "2026-10-05T10:30:00Z",
   "temp_c": 31.5,
-  "rh_pct": 82.0,
+  "pressure_hpa": 1012.8,
   "gas_res_ohm": 28400,
   "co2_ppm": 650,
   "source": "simulated"
@@ -92,7 +92,7 @@ The core MQTT/HTTP payload keys above remain frozen. The backend enforces the fo
 
 - **Input Bounds:**
   - `temp_c`: `[-10.0, 60.0]` °C
-  - `rh_pct`: `[0.0, 100.0]` %
+  - `pressure_hpa`: `[300.0, 1100.0]` hPa (optional)
   - `gas_res_ohm`: `> 0.0` Ω
   - `weight_g`: HX711 tare noise in `[-20.0, 0.0)` g is clamped to `0.0` g and logged; `< -20.0` g is rejected (`422` on HTTP, counted in `rejected_readings` on MQTT).
 - **Route-Enforced Provenance:**

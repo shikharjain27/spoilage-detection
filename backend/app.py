@@ -2,7 +2,7 @@
 
 Provides:
 - REST API for batch management, telemetry ingestion, image uploads, and queries
-- Digital twin simulation controls (temperature/humidity perturbation, time acceleration)
+- Digital twin simulation controls (temperature perturbation, time acceleration)
 - Real-time WebSocket streaming for the live dashboard
 - Lifecycle management for SQLite initialization and MQTT background listener
 """
@@ -231,14 +231,13 @@ def get_system_status(db: Session = Depends(get_db)):
         "active_batches_count": len([b for b in batches if b.status == "active"]),
         "latest_ambient": {
             "temp_c": latest_ambient.temp_c if latest_ambient else None,
-            "rh_pct": latest_ambient.rh_pct if latest_ambient else None,
+            "pressure_hpa": latest_ambient.pressure_hpa if latest_ambient else None,
             "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else None,
             "ts": latest_ambient.ts if latest_ambient else None,
         },
         "simulation": {
             "time_multiplier": sensor_sim.time_multiplier,
             "temp_offset_c": sensor_sim.temp_offset_c,
-            "rh_offset_pct": sensor_sim.rh_offset_pct,
             "simulated_time": sensor_sim.simulated_time,
         },
     }
@@ -468,7 +467,7 @@ def get_latest_telemetry(db: Session = Depends(get_db)):
     return {
         "ts": reading.ts,
         "temp_c": reading.temp_c,
-        "rh_pct": reading.rh_pct,
+        "pressure_hpa": reading.pressure_hpa,
         "gas_res_ohm": reading.gas_res_ohm,
         "co2_ppm": reading.co2_ppm,
         "source": reading.source,
@@ -483,7 +482,7 @@ def get_telemetry_history(hours: float = Query(24.0, ge=0.1, le=168.0), db: Sess
         {
             "ts": h.ts,
             "temp_c": h.temp_c,
-            "rh_pct": h.rh_pct,
+            "pressure_hpa": h.pressure_hpa,
             "gas_res_ohm": h.gas_res_ohm,
             "co2_ppm": h.co2_ppm,
         }
@@ -534,7 +533,7 @@ async def upload_composite_frame(
         # Fetch latest ambient parameters (never fabricate defaults when missing)
         latest_ambient = crud.get_latest_ambient(db)
         temp_c = latest_ambient.temp_c if latest_ambient else None
-        rh_pct = latest_ambient.rh_pct if latest_ambient else None
+        pressure_hpa = latest_ambient.pressure_hpa if latest_ambient else None
         gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
         gas_baseline = crud.get_ambient_gas_baseline(db)
 
@@ -570,7 +569,7 @@ async def upload_composite_frame(
                     batch_id=batch_id,
                     ripeness_stage=stage,
                     temp_c=temp_c,
-                    rh_pct=rh_pct,
+                    pressure_hpa=pressure_hpa,
                     gas_res_ohm=gas_res,
                     daily_weight_loss_pct=loss_rate,
                     r_baseline_ohm=gas_baseline["baseline_ohm"],
@@ -685,7 +684,7 @@ async def upload_batch_image(
     # Recalculate fusion prediction with latest ambient conditions (never fabricate missing signals)
     latest_ambient = crud.get_latest_ambient(db)
     temp_c = latest_ambient.temp_c if latest_ambient else None
-    rh_pct = latest_ambient.rh_pct if latest_ambient else None
+    pressure_hpa = latest_ambient.pressure_hpa if latest_ambient else None
     gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
     loss_rate = crud.calculate_weight_loss_rate(db, batch_id, hours=48.0)
     gas_baseline = crud.get_ambient_gas_baseline(db)
@@ -694,7 +693,7 @@ async def upload_batch_image(
         batch_id=batch_id,
         ripeness_stage=new_stage,
         temp_c=temp_c,
-        rh_pct=rh_pct,
+        pressure_hpa=pressure_hpa,
         gas_res_ohm=gas_res,
         daily_weight_loss_pct=loss_rate,
         r_baseline_ohm=gas_baseline["baseline_ohm"],
@@ -806,16 +805,14 @@ async def trigger_test_notification(batch_id: str = "B2", db: Session = Depends(
 @app.post("/api/simulation/control")
 def update_simulation_controls(
     temp_offset_c: float = Query(0.0),
-    rh_offset_pct: float = Query(0.0),
     time_multiplier: float = Query(60.0),
 ):
-    """Adjust digital twin sliders (temperature/humidity perturbation and fast-forward speed)."""
-    sensor_sim.set_perturbation(temp_offset=temp_offset_c, rh_offset=rh_offset_pct)
+    """Adjust digital twin sliders (temperature perturbation and fast-forward speed)."""
+    sensor_sim.set_perturbation(temp_offset=temp_offset_c)
     sensor_sim.set_time_multiplier(time_multiplier)
     return {
         "status": "success",
         "temp_offset_c": sensor_sim.temp_offset_c,
-        "rh_offset_pct": sensor_sim.rh_offset_pct,
         "time_multiplier": sensor_sim.time_multiplier,
     }
 
@@ -888,7 +885,7 @@ async def step_simulation(db: Session = Depends(get_db)):
     mqtt_worker._evaluate_all_batches(
         db,
         telemetry.temp_c,
-        telemetry.rh_pct,
+        telemetry.pressure_hpa,
         telemetry.gas_res_ohm,
         reference_time=sensor_sim.simulated_time,
         data_source="simulated",
@@ -1061,7 +1058,7 @@ def get_batch_detail(batch_id: str, db: Session = Depends(get_db)):
         "charts": {
             "weight_lost": [{"ts": w.ts.isoformat(), "value": w.weight_loss_pct} for w in weights[-14:]],
             "days_left": [{"ts": p.ts.isoformat(), "value": p.predicted_rsl_days} for p in preds[-14:]],
-            "ambient": [{"ts": a.ts.isoformat(), "temp_c": a.temp_c, "rh_pct": a.rh_pct} for a in ambient[-14:]],
+            "ambient": [{"ts": a.ts.isoformat(), "temp_c": a.temp_c, "pressure_hpa": a.pressure_hpa} for a in ambient[-14:]],
         },
     }
 
@@ -1096,7 +1093,7 @@ def get_ambient_simple(db: Session = Depends(get_db)):
     if not latest:
         return {
             "temp_c": None,
-            "rh_pct": None,
+            "pressure_hpa": None,
             "air_quality": "Normal",
             "baseline_ohm": gas_baseline["baseline_ohm"],
             "baseline_source": gas_baseline["baseline_source"],
@@ -1113,7 +1110,7 @@ def get_ambient_simple(db: Session = Depends(get_db)):
     )
     return {
         "temp_c": round(latest.temp_c, 1),
-        "rh_pct": round(latest.rh_pct, 1),
+        "pressure_hpa": round(latest.pressure_hpa, 1) if latest.pressure_hpa is not None else None,
         "air_quality": gas_info["air_quality"],
         "baseline_ohm": gas_baseline["baseline_ohm"],
         "baseline_source": gas_baseline["baseline_source"],
@@ -1217,13 +1214,9 @@ def get_app_meta(db: Session = Depends(get_db)):
 
 @app.post("/api/sim/control")
 def sim_control_body(payload: Dict[str, Any]):
-    """Accept Simulation Lab JSON controls: {play, speed, day, temp_c, rh_pct}."""
+    """Accept Simulation Lab JSON controls: {play, speed, day, temp_c}."""
     if "temp_c" in payload:
-        sensor_sim.set_perturbation(temp_offset=float(payload["temp_c"]) - sensor_sim.base_temp_c,
-                                    rh_offset=sensor_sim.rh_offset_pct)
-    if "rh_pct" in payload:
-        sensor_sim.set_perturbation(temp_offset=sensor_sim.temp_offset_c,
-                                    rh_offset=float(payload["rh_pct"]) - sensor_sim.base_rh_pct)
+        sensor_sim.set_perturbation(temp_offset=float(payload["temp_c"]) - sensor_sim.base_temp_c)
     if "speed" in payload:
         sensor_sim.set_time_multiplier(float(payload["speed"]))
     return {"status": "success", "applied": payload}
@@ -1256,7 +1249,7 @@ async def websocket_live_feed(websocket: WebSocket):
                 "data": {
                     "latest_ambient": {
                         "temp_c": latest_ambient.temp_c if latest_ambient else None,
-                        "rh_pct": latest_ambient.rh_pct if latest_ambient else None,
+                        "pressure_hpa": latest_ambient.pressure_hpa if latest_ambient else None,
                         "gas_res_ohm": latest_ambient.gas_res_ohm if latest_ambient else None,
                         "ts": latest_ambient.ts.isoformat() if latest_ambient else None,
                     },
@@ -1274,7 +1267,6 @@ async def websocket_live_feed(websocket: WebSocket):
                 if msg.get("action") == "set_sliders":
                     sensor_sim.set_perturbation(
                         temp_offset=msg.get("temp_offset_c", 0.0),
-                        rh_offset=msg.get("rh_offset_pct", 0.0),
                     )
             except Exception:
                 pass

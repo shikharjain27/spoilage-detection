@@ -173,7 +173,7 @@ def generate_default_run_package(
             "timestamp": sim_time.isoformat(),
             "ambient": {
                 "temp_c": round(float(ambient.temp_c), 2),
-                "rh_pct": round(float(ambient.rh_pct), 2),
+                "pressure_hpa": round(float(ambient.pressure_hpa), 1) if ambient.pressure_hpa is not None else 1013.2,
                 "gas_res_ohm": round(float(ambient.gas_res_ohm), 1),
             },
             "batches": batch_inputs,
@@ -359,7 +359,6 @@ def init_run_in_sim_db(
     prev_state = db.query(SimRunState).first()
     saved_speed = prev_state.speed_multiplier if (preserve_settings and prev_state) else 10.0
     saved_temp_off = prev_state.temp_offset_c if (preserve_settings and prev_state) else 0.0
-    saved_rh_off = prev_state.rh_offset_pct if (preserve_settings and prev_state) else 0.0
     saved_smtp_on = prev_state.live_smtp_enabled if (preserve_settings and prev_state) else False
     saved_recipient = (
         prev_state.demo_recipient_email if (preserve_settings and prev_state) else "vendor@demo.local"
@@ -375,7 +374,6 @@ def init_run_in_sim_db(
         status="paused",
         speed_multiplier=saved_speed,
         temp_offset_c=saved_temp_off,
-        rh_offset_pct=saved_rh_off,
         live_smtp_enabled=saved_smtp_on,
         demo_recipient_email=saved_recipient,
         live_smtp_sent_count=0,
@@ -436,7 +434,7 @@ def step_sim_tick(
     # Apply optional live what-if perturbation offsets clamped to physical sensor bounds
     amb_raw = cp["ambient"]
     temp_c = round(max(-5.0, min(55.0, float(amb_raw["temp_c"]) + state.temp_offset_c)), 2)
-    rh_pct = round(max(5.0, min(98.0, float(amb_raw["rh_pct"]) + state.rh_offset_pct)), 2)
+    pressure_hpa = round(float(amb_raw.get("pressure_hpa", 1013.2)), 1)
     gas_res_ohm = max(1000.0, float(amb_raw["gas_res_ohm"]))
 
     db.add(
@@ -444,7 +442,7 @@ def step_sim_tick(
             tick_idx=target_tick,
             ts=sim_ts,
             temp_c=temp_c,
-            rh_pct=rh_pct,
+            pressure_hpa=pressure_hpa,
             gas_res_ohm=gas_res_ohm,
         )
     )
@@ -521,7 +519,7 @@ def step_sim_tick(
             batch_id=b.id,
             ripeness_stage=smoothed_stage,
             temp_c=temp_c,
-            rh_pct=rh_pct,
+            pressure_hpa=pressure_hpa,
             gas_res_ohm=gas_res_ohm,
             daily_weight_loss_pct=daily_loss,
             r_baseline_ohm=baseline_ohm,
@@ -770,7 +768,6 @@ def get_sim_snapshot(db: Session) -> Dict[str, Any]:
             "status": state.status,
             "speed_multiplier": state.speed_multiplier,
             "temp_offset_c": state.temp_offset_c,
-            "rh_offset_pct": state.rh_offset_pct,
             "live_smtp_enabled": state.live_smtp_enabled,
             "demo_recipient_email": state.demo_recipient_email,
             "live_smtp_sent_count": state.live_smtp_sent_count,
@@ -778,12 +775,12 @@ def get_sim_snapshot(db: Session) -> Dict[str, Any]:
         },
         "ambient": {
             "temp_c": round(latest_amb.temp_c, 1) if latest_amb else None,
-            "rh_pct": round(latest_amb.rh_pct, 1) if latest_amb else None,
+            "pressure_hpa": round(latest_amb.pressure_hpa, 1) if (latest_amb and latest_amb.pressure_hpa is not None) else None,
             "gas_res_ohm": round(latest_amb.gas_res_ohm, 0) if latest_amb else None,
             "air_quality": gas_info["air_quality"],
             "gas_deviation_pct": gas_info["deviation_pct"],
             "history": [
-                {"tick": a.tick_idx, "temp_c": a.temp_c, "rh_pct": a.rh_pct}
+                {"tick": a.tick_idx, "temp_c": a.temp_c, "pressure_hpa": a.pressure_hpa}
                 for a in amb_rows
             ],
         },

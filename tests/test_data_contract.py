@@ -11,12 +11,12 @@ def test_ambient_telemetry_valid():
     raw = {
         "ts": "2026-10-05T10:30:00Z",
         "temp_c": 27.4,
-        "rh_pct": 68.2,
+        "pressure_hpa": 1013.2,
         "gas_res_ohm": 41250,
     }
     model = AmbientTelemetry(**raw)
     assert model.temp_c == 27.4
-    assert model.rh_pct == 68.2
+    assert model.pressure_hpa == 1013.2
     assert model.gas_res_ohm == 41250
     assert model.co2_ppm is None
 
@@ -26,7 +26,7 @@ def test_ambient_telemetry_simulated_extension():
     raw = {
         "ts": "2026-10-05T10:30:00Z",
         "temp_c": 31.5,
-        "rh_pct": 82.0,
+        "pressure_hpa": 1012.8,
         "gas_res_ohm": 28400,
         "co2_ppm": 650,
         "source": "simulated",
@@ -39,7 +39,7 @@ def test_ambient_telemetry_simulated_extension():
 def test_ambient_telemetry_invalid():
     """Test invalid payloads missing required fields."""
     with pytest.raises(ValidationError):
-        AmbientTelemetry(ts=datetime.now(), temp_c=25.0)  # missing rh_pct and gas_res_ohm
+        AmbientTelemetry(ts=datetime.now(), temp_c=25.0)  # missing gas_res_ohm
 
 
 def test_batch_weight_valid():

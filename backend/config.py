@@ -19,10 +19,10 @@ class Settings:
     # Origin: friend's repo (GouravS-07/banana-spoilage-prototype app/schemas/telemetry.py)
     TEMP_MIN_C: float = -10.0
     TEMP_MAX_C: float = 60.0
-    # Origin: physical definition of relative humidity percentage
-    RH_MIN_PCT: float = 0.0
-    RH_MAX_PCT: float = 100.0
-    # Origin: friend's repo (strictly positive resistance/ratio); adapted to BME680 Ohms
+    # Origin: physical atmospheric operating range for BMP280 barometric sensor
+    PRESSURE_MIN_HPA: float = 300.0
+    PRESSURE_MAX_HPA: float = 1100.0
+    # Origin: friend's repo (strictly positive resistance/ratio); adapted to MQ-135 Rs Ohms
     GAS_RES_MIN_OHM: float = 0.0  # enforced strictly > 0.0
     # Origin: our assumption (integration-instructions.md 3d) — HX711 tare noise tolerance;
     # values in [-20.0, 0.0) are clamped to 0.0 and logged; below -20.0 are rejected.
@@ -54,22 +54,18 @@ class Settings:
     CHILLING_MAX_MULTIPLIER: float = 2.0
     CHILLING_SLOPE_PER_DEG_C: float = 0.25  # uncalibrated literature-based assumption
 
-    # Origin: our assumption (Cavendish optimal 80-90% RH; uncalibrated)
-    RH_OPTIMAL_MIN: float = 80.0
-    RH_OPTIMAL_MAX: float = 90.0
-
     # Origin: our assumption (normal transpiration < 1.5%/day; uncalibrated)
     TRANSPIRATION_NOMINAL_PCT_DAY: float = 1.5
 
-    # Origin: our assumption for missing-signal renormalization across active signals (uncalibrated)
-    FUSION_WEIGHT_TEMPERATURE: float = 0.25
-    FUSION_WEIGHT_HUMIDITY: float = 0.20
-    FUSION_WEIGHT_TRANSPIRATION: float = 0.20
-    FUSION_WEIGHT_VOC: float = 0.15
-    FUSION_WEIGHT_VISION: float = 0.20
+    # Origin: our assumption for missing-signal renormalization across 4 active signals (uncalibrated)
+    # BMP280 temp (0.30) + HX711 weight loss (0.25) + OV2640 vision (0.25) + MQ-135 VOC (0.20) = 1.00
+    FUSION_WEIGHT_TEMPERATURE: float = 0.30
+    FUSION_WEIGHT_TRANSPIRATION: float = 0.25
+    FUSION_WEIGHT_VOC: float = 0.20
+    FUSION_WEIGHT_VISION: float = 0.25
 
-    # --- Dynamic Ambient Gas Baseline (BME680 Rs/R0) ---
-    # Origin: our assumption (BME680 heater burn-in exclusion + median warm-up window; uncalibrated)
+    # --- Dynamic Ambient Gas Baseline (MQ-135 Rs/R0) ---
+    # Origin: our assumption (MQ-135 heater stabilization exclusion + median warm-up window; uncalibrated)
     GAS_BURN_IN_SKIP_READINGS: int = 2
     GAS_BASELINE_WINDOW_READINGS: int = 5
     GAS_FALLBACK_BASELINE_OHM: float = 45000.0  # uncalibrated fallback when no baseline window yet

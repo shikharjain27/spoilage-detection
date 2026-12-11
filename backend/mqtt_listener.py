@@ -1,7 +1,7 @@
 """Async/Background MQTT Ingestion Worker for IoT Telemetry and Load Cell Data.
 
 Subscribes to:
-- `spoilage/ambient/telemetry`: Shared ambient temperature, humidity, and gas resistance
+- `spoilage/ambient/telemetry`: Shared ambient temperature, barometric pressure (BMP280), and VOC gas resistance (MQ-135)
 - `spoilage/+/weight`: Per-batch weight readings (e.g. `spoilage/B1/weight`)
 
 Persists incoming payloads into SQLite, recalculates shelf-life predictions,
@@ -137,7 +137,7 @@ class MQTTIngestionWorker:
                 self._evaluate_all_batches(
                     db,
                     telemetry.temp_c,
-                    telemetry.rh_pct,
+                    telemetry.pressure_hpa,
                     telemetry.gas_res_ohm,
                     reference_time=ref_time,
                     data_source=data_src,
@@ -157,7 +157,7 @@ class MQTTIngestionWorker:
 
                 latest_ambient = crud.get_latest_ambient(db)
                 temp_c = latest_ambient.temp_c if latest_ambient else None
-                rh_pct = latest_ambient.rh_pct if latest_ambient else None
+                pressure_hpa = latest_ambient.pressure_hpa if latest_ambient else None
                 gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
                 data_src = (
                     (latest_ambient.source if latest_ambient and latest_ambient.source else None)
@@ -169,7 +169,7 @@ class MQTTIngestionWorker:
                     db,
                     weight.batch_id,
                     temp_c,
-                    rh_pct,
+                    pressure_hpa,
                     gas_res,
                     reference_time=ref_time,
                     data_source=data_src,
@@ -186,7 +186,7 @@ class MQTTIngestionWorker:
         self,
         db,
         temp_c: Optional[float],
-        rh_pct: Optional[float],
+        pressure_hpa: Optional[float],
         gas_res: Optional[float],
         reference_time: Optional[datetime] = None,
         data_source: str = "live",
@@ -207,7 +207,7 @@ class MQTTIngestionWorker:
                 batch_id=b.id,
                 ripeness_stage=stage,
                 temp_c=temp_c,
-                rh_pct=rh_pct,
+                pressure_hpa=pressure_hpa,
                 gas_res_ohm=gas_res,
                 daily_weight_loss_pct=daily_loss,
                 r_baseline_ohm=gas_baseline["baseline_ohm"],
@@ -244,7 +244,7 @@ class MQTTIngestionWorker:
         db,
         batch_id: str,
         temp_c: Optional[float],
-        rh_pct: Optional[float],
+        pressure_hpa: Optional[float],
         gas_res: Optional[float],
         reference_time: Optional[datetime] = None,
         data_source: str = "live",
@@ -253,7 +253,7 @@ class MQTTIngestionWorker:
         self._evaluate_all_batches(
             db,
             temp_c,
-            rh_pct,
+            pressure_hpa,
             gas_res,
             reference_time=reference_time,
             data_source=data_source,

@@ -48,13 +48,13 @@ def test_log_ambient_telemetry(test_db):
     t1 = schemas.AmbientTelemetry(
         ts=now - timedelta(minutes=15),
         temp_c=26.5,
-        rh_pct=65.0,
+        pressure_hpa=1013.0,
         gas_res_ohm=45000,
     )
     t2 = schemas.AmbientTelemetry(
         ts=now,
         temp_c=27.2,
-        rh_pct=68.1,
+        pressure_hpa=1012.4,
         gas_res_ohm=42000,
         co2_ppm=550.0,
         source="simulated",

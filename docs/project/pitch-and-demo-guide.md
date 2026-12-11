@@ -51,13 +51,13 @@ flowchart TD
    - Placing a fresh banana under the camera displays **Stage 2 (Light Green) — Stable (RSL ~6 Days)**.
    - Placing an overripe or spotted banana immediately triggers **Stage 6/7 — Critical (RSL <1 Day) — "SELL FIRST" alert**.
 2. **Interactive Sensor "Sniffer" Test:**
-   - Judges or evaluators can see the BME680 gas resistance respond live when exposed to volatile organic compounds (or warm breath), showing that the ambient sensing is active and responsive.
+   - Judges or evaluators can see the MQ-135 gas resistance (`gas_res_ohm`) respond live when exposed to volatile organic compounds (or warm breath/alcohol swab), showing that the ambient VOC sensing is active and responsive.
 3. **Active Weight Measurement:**
    - Placing a batch on the load cell updates the digital gauge in real-time.
 
 ### 2.2 Track 2: Interactive Simulation & Explainable AI (The Software Showcase)
 1. **Time Compression:** Fast-forwards 5–7 days of ripening into 3–5 minutes with live-updating graphs.
-2. **Audience Interactivity:** Sliders on the web UI allow evaluators to raise temperature (e.g. from 20°C to 34°C) or toggle humidity and watch the decay velocity and Sell-First priorities instantly recalculate.
+2. **Audience Interactivity:** Sliders on the web UI allow evaluators to raise temperature (e.g. from 20°C to 34°C) and watch the decay velocity and Sell-First priorities instantly recalculate.
 3. **Transparent Reasoning (XAI):** Every ranking includes a breakdown of *why* it is prioritized (e.g., "Rank 1: Driven by 32°C storage temperature accelerating respiration by 2.2x + 18% skin brown-spotting").
 4. **Direct, Unambiguous Vendor Alerts:** Automated email dispatch with precise retail instructions (clearance discount, immediate retail placement, cold transfer).
 
@@ -71,7 +71,7 @@ To back up the project with unquestionable proof-of-work, execute this simple 4�
 1. **Produce:** Grab 2–3 individual bananas or small hands at different ripeness stages to swap onto the single scale during the live demo (e.g., hard green Stage 1–2 vs. fully ripe/spotted Stage 6–7).
 2. **Physical Rig:** A rigid cardboard/wood stand with the `ESP32-CAM` mounted ~25–30 cm above a matte-white plastic plate or A4 paper on the `1× 5 kg load cell`, lit evenly by a household desk lamp.
 3. **Power & Serial Link:**
-   - Connect the `ESP32-CAM` + `BME680` + `1× HX711` to your laptop via the USB-to-TTL adapter and a standard USB data cable (`esp32cam_usb_serial`).
+   - Connect the `ESP32-CAM` + `BMP280` + `MQ-135` (via `10 kΩ + 10 kΩ` divider) + `1× HX711` to your laptop via the `ESP32-CAM-MB` module and a USB data cable (`esp32cam_usb_serial`).
    - Run the backend and `python -m tools.serial_bridge --server http://127.0.0.1:8000` on your laptop, then open `/demo/hardware`.
 
 ### 3.2 Multi-Batch Replay & Pre-Recorded Fallback
@@ -116,11 +116,11 @@ Use this section to directly generate your expo/final project presentation slide
   - Multi-sensor IoT node + Computer Vision edge classification.
   - Real-time Remaining Shelf Life (RSL) estimation and "Sell-First" prioritization.
 - **Slide 4: System Architecture**
-  - Hardware edge (ESP32-CAM, BME680, HX711).
-  - Edge-server backend (FastAPI, SQLite, MobileNet, Fusion Engine).
-  - Web dashboard (Live vs Digital Twin).
+  - Hardware edge (ESP32-CAM, BMP280, MQ-135, HX711).
+  - Edge-server backend (FastAPI, SQLite, Random Forest vision, Fusion Engine).
+  - Web dashboard (Live Hardware vs Digital Twin).
 - **Slide 5: The Science: Multi-Modal Fusion Engine**
-  - How temperature ($Q_{10}$ model), humidity, VOCs, weight loss rate, and vision stages combine mathematically.
+  - How temperature ($Q_{10}$ model), MQ-135 VOCs ($R_s/R_0$), weight loss rate, and vision stages combine mathematically.
 - **Slide 6: Explainable AI & Actionable Vendor Alerts**
   - Transparent decision factors shown to user.
   - Real-time automated email alerts driving immediate retail actions.

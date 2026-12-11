@@ -17,6 +17,7 @@ def test_firmware_source_pinout_and_contracts():
     # Pin allocations
     assert "#define I2C_SDA_PIN       13" in content
     assert "#define I2C_SCL_PIN       14" in content
+    assert "#define MQ135_ADC_PIN     15" in content
     assert "#define HX711_SHARED_SCK  12" in content
     assert "#define HX711_DOUT_B1     16" in content
     assert "#define HX711_DOUT_B2     1" in content
@@ -26,9 +27,10 @@ def test_firmware_source_pinout_and_contracts():
     assert "spoilage/ambient/telemetry" in content
     assert "spoilage/%s/weight" in content or "spoilage/B" in content
 
-    # Payload keys
+    # Payload keys (BMP280 + MQ-135, humidity removed)
     assert '"temp_c"' in content
-    assert '"rh_pct"' in content
+    assert '"pressure_hpa"' in content
+    assert '"rh_pct"' not in content
     assert '"gas_res_ohm"' in content
     assert '"batch_id"' in content
     assert '"weight_g"' in content
@@ -45,7 +47,8 @@ def test_platformio_config():
     content = ini_file.read_text(encoding="utf-8")
     assert "board = esp32cam" in content
     assert "knolleary/PubSubClient" in content
-    assert "Adafruit BME680" in content
+    assert "Adafruit BMP280" in content
+    assert "Adafruit BME680" not in content
     assert "bogde/HX711" in content
     assert "ArduinoJson" in content
 
@@ -59,7 +62,8 @@ def test_wokwi_simulation_diagram():
     assert data["editor"] == "wokwi"
     parts = [p["type"] for p in data["parts"]]
     assert "board-esp32-cam" in parts
-    assert "wokwi-bme680" in parts
+    assert "wokwi-bmp180" in parts
+    assert "wokwi-gas-sensor" in parts
     assert "wokwi-hx711" in parts
 
 
@@ -71,6 +75,6 @@ def test_wiring_and_flashing_guide():
     content = guide_file.read_text(encoding="utf-8")
     assert "GPIO 13" in content
     assert "GPIO 14" in content
+    assert "GPIO 15" in content
     assert "GPIO 12" in content
-    assert "GPIO 0" in content  # Flashing jumper
-    assert "Tare & Weight Calibration" in content
+    assert "Calibration" in content

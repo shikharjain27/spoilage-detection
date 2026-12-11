@@ -92,7 +92,7 @@ def test_section_a_in_memory_and_zero_core_db_writes(isolated_clients):
         "/api/demo/hardware/telemetry",
         json={
             "temp_c": 29.0,
-            "rh_pct": 72.0,
+            "pressure_hpa": 1012.8,
             "gas_res_ohm": 36000.0,
             "weight_g": -5.0,  # HX711 tare noise -> clamps to 0.0
             "source_mode": "usb_serial",
@@ -103,6 +103,9 @@ def test_section_a_in_memory_and_zero_core_db_writes(isolated_clients):
     assert snap1["latest_reading"]["weight_g"] == 0.0
     assert snap1["readings_count"] == 1
     assert snap1["latest_prediction"]["assessment_completeness"] == "INCOMPLETE_VISION_PENDING"
+    assert snap1["environment_only"]["temperature_factor"] is not None
+    assert snap1["environment_only"]["total_decay_multiplier"] >= 1.0
+    assert snap1["latest_vision"] is None
 
     # 2. Upload a yellow banana test photo
     buf = io.BytesIO()
@@ -116,6 +119,9 @@ def test_section_a_in_memory_and_zero_core_db_writes(isolated_clients):
     snap2 = res_img.json()
     assert snap2["has_image"] is True
     assert snap2["latest_vision"]["ripeness_stage"] >= 1.0
+    assert snap2["latest_vision"]["vision_only_rsl_days"] is not None
+    assert isinstance(snap2["latest_vision"]["color_breakdown"], dict)
+    assert snap2["environment_only"]["total_decay_multiplier"] == snap1["environment_only"]["total_decay_multiplier"]
     assert snap2["latest_prediction"]["assessment_completeness"] == "COMPLETE"
     assert snap2["latest_prediction"]["predicted_rsl_days"] is not None
 
@@ -145,9 +151,10 @@ def test_serial_bridge_packet_parsing():
     assert parse_serial_line("[NODE] Booting Smart Post-Harvest Node...") == (None, None)
 
     pkt_type, tel = parse_serial_line(
-        '{"type":"telemetry","temp_c":27.5,"rh_pct":70.0,"gas_res_ohm":42000,"weight_g":1050.5}'
+        '{"type":"telemetry","temp_c":27.5,"pressure_hpa":1013.2,"gas_res_ohm":42000,"weight_g":1050.5}'
     )
     assert pkt_type == "telemetry"
+    assert tel["pressure_hpa"] == 1013.2
     assert tel["weight_g"] == 1050.5
     assert tel["source_mode"] == "usb_serial"
 

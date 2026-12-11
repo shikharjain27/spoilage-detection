@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    text,
 )
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
@@ -49,7 +50,6 @@ class SimRunState(SimBase):
     status = Column(String(16), default="idle", nullable=False)  # idle | playing | paused | completed
     speed_multiplier = Column(Float, default=10.0, nullable=False)
     temp_offset_c = Column(Float, default=0.0, nullable=False)
-    rh_offset_pct = Column(Float, default=0.0, nullable=False)
     live_smtp_enabled = Column(Boolean, default=False, nullable=False)
     demo_recipient_email = Column(String(128), default="vendor@demo.local", nullable=False)
     live_smtp_sent_count = Column(Integer, default=0, nullable=False)
@@ -81,7 +81,7 @@ class SimAmbientTelemetry(SimBase):
     tick_idx = Column(Integer, nullable=False, index=True)
     ts = Column(DateTime(timezone=True), nullable=False, index=True)
     temp_c = Column(Float, nullable=False)
-    rh_pct = Column(Float, nullable=False)
+    pressure_hpa = Column(Float, nullable=True)
     gas_res_ohm = Column(Float, nullable=False)
 
 
@@ -187,7 +187,13 @@ def get_sim_db():
 
 
 def init_sim_db() -> None:
-    """Create Section B tables in `data/sim_replay.db`."""
+    """Create Section B tables in `data/sim_replay.db`, recreating if legacy humidity schema exists."""
+    if str(sim_engine.url).startswith("sqlite"):
+        with sim_engine.begin() as conn:
+            amb_cols = {c[1] for c in conn.execute(text("PRAGMA table_info(sim_ambient_telemetry)")).fetchall()}
+            state_cols = {c[1] for c in conn.execute(text("PRAGMA table_info(sim_run_state)")).fetchall()}
+            if ("rh_pct" in amb_cols) or ("rh_offset_pct" in state_cols):
+                SimBase.metadata.drop_all(bind=conn)
     SimBase.metadata.create_all(bind=sim_engine)
 
 

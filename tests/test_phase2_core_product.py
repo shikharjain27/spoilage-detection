@@ -84,7 +84,7 @@ def test_multi_vendor_isolation_and_device_token_rotation(core_clients):
         ing_tel = client_a.post(
             "/api/v1/ingest/telemetry",
             headers={"X-Device-Token": token_a},
-            json={"ts": now_iso, "temp_c": 29.0, "rh_pct": 74.0, "gas_res_ohm": 38000.0},
+            json={"ts": now_iso, "temp_c": 29.0, "pressure_hpa": 1012.4, "gas_res_ohm": 38000.0},
         )
         assert ing_tel.status_code == 200
         assert client_a.get("/api/v1/ambient").json()["temp_c"] == 29.0
@@ -99,14 +99,14 @@ def test_multi_vendor_isolation_and_device_token_rotation(core_clients):
         old_try = client_a.post(
             "/api/v1/ingest/telemetry",
             headers={"X-Device-Token": token_a},
-            json={"ts": now_iso, "temp_c": 28.0, "rh_pct": 75.0, "gas_res_ohm": 39000.0},
+            json={"ts": now_iso, "temp_c": 28.0, "pressure_hpa": 1013.0, "gas_res_ohm": 39000.0},
         )
         assert old_try.status_code == 401
 
         new_try = client_a.post(
             "/api/v1/ingest/telemetry",
             headers={"X-Device-Token": new_token_a},
-            json={"ts": now_iso, "temp_c": 28.0, "rh_pct": 75.0, "gas_res_ohm": 39000.0},
+            json={"ts": now_iso, "temp_c": 28.0, "pressure_hpa": 1013.0, "gas_res_ohm": 39000.0},
         )
         assert new_try.status_code == 200
         assert token_b != new_token_a
@@ -174,7 +174,7 @@ def test_configurable_hybrid_alerts_and_daily_digest(core_clients, monkeypatch):
         client.post(
             "/api/v1/ingest/telemetry",
             headers={"X-Device-Token": dev_token},
-            json={"ts": now_iso, "temp_c": 34.0, "rh_pct": 65.0, "gas_res_ohm": 18000.0},
+            json={"ts": now_iso, "temp_c": 34.0, "pressure_hpa": 1011.8, "gas_res_ohm": 18000.0},
         )
         buf = io.BytesIO()
         Image.new("RGB", (100, 100), color=(115, 75, 50)).save(buf, format="JPEG")

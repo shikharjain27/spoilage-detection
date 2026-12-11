@@ -94,7 +94,7 @@ def _evaluate_vendor_batches(db: Session, vendor: models.Vendor) -> List[fusion.
     latest_ambient = crud.get_latest_ambient(db, vendor_id=vendor.id)
     gas_baseline = crud.get_ambient_gas_baseline(db, vendor_id=vendor.id)
     temp_c = latest_ambient.temp_c if latest_ambient else None
-    rh_pct = latest_ambient.rh_pct if latest_ambient else None
+    pressure_hpa = latest_ambient.pressure_hpa if latest_ambient else None
     gas_res = latest_ambient.gas_res_ohm if latest_ambient else None
 
     results: List[fusion.FusionResult] = []
@@ -105,7 +105,7 @@ def _evaluate_vendor_batches(db: Session, vendor: models.Vendor) -> List[fusion.
             batch_id=b.id,
             ripeness_stage=latest_vision.ripeness_stage if latest_vision else None,
             temp_c=temp_c,
-            rh_pct=rh_pct,
+            pressure_hpa=pressure_hpa,
             gas_res_ohm=gas_res,
             daily_weight_loss_pct=loss_rate,
             r_baseline_ohm=gas_baseline["baseline_ohm"],
@@ -436,7 +436,7 @@ def get_core_batch_detail(
         "charts": {
             "weight_lost": [{"ts": w.ts.isoformat(), "value": w.weight_loss_pct} for w in weights[-14:]],
             "days_left": [{"ts": p.ts.isoformat(), "value": p.predicted_rsl_days} for p in preds[-14:]],
-            "ambient": [{"ts": a.ts.isoformat(), "temp_c": a.temp_c, "rh_pct": a.rh_pct} for a in ambient[-14:]],
+            "ambient": [{"ts": a.ts.isoformat(), "temp_c": a.temp_c, "pressure_hpa": a.pressure_hpa} for a in ambient[-14:]],
         },
     }
 
@@ -497,7 +497,7 @@ def get_core_ambient(
     if not latest:
         return {
             "temp_c": None,
-            "rh_pct": None,
+            "pressure_hpa": None,
             "air_quality": "Normal",
             "baseline_ohm": gas_baseline["baseline_ohm"],
             "is_stale": False,
@@ -507,7 +507,7 @@ def get_core_ambient(
     staleness = fusion.evaluate_staleness(last_telemetry_time=latest.ts, data_source="live")
     return {
         "temp_c": round(latest.temp_c, 1),
-        "rh_pct": round(latest.rh_pct, 1),
+        "pressure_hpa": round(latest.pressure_hpa, 1) if latest.pressure_hpa is not None else None,
         "air_quality": gas_info["air_quality"],
         "baseline_ohm": gas_baseline["baseline_ohm"],
         "gas_deviation_pct": gas_info["deviation_pct"],
@@ -629,7 +629,7 @@ def ingest_vendor_telemetry(
     enforced = schemas.AmbientTelemetry(
         ts=telemetry.ts,
         temp_c=telemetry.temp_c,
-        rh_pct=telemetry.rh_pct,
+        pressure_hpa=telemetry.pressure_hpa,
         gas_res_ohm=telemetry.gas_res_ohm,
         co2_ppm=None,
         source="live",

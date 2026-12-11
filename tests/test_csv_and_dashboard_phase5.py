@@ -47,9 +47,9 @@ def test_csv_export_headers_columns_and_filters(client):
     db = SessionLocal()
     try:
         db.add_all([
-            models.AmbientTelemetry(ts=t0, temp_c=22.0, rh_pct=85.0, gas_res_ohm=45000.0, source="simulated"),
-            models.AmbientTelemetry(ts=t1, temp_c=24.0, rh_pct=82.0, gas_res_ohm=36000.0, source="live"),
-            models.AmbientTelemetry(ts=t2, temp_c=26.0, rh_pct=80.0, gas_res_ohm=30000.0, source="recorded"),
+            models.AmbientTelemetry(ts=t0, temp_c=22.0, pressure_hpa=1013.2, gas_res_ohm=45000.0, source="simulated"),
+            models.AmbientTelemetry(ts=t1, temp_c=24.0, pressure_hpa=1012.8, gas_res_ohm=36000.0, source="live"),
+            models.AmbientTelemetry(ts=t2, temp_c=26.0, pressure_hpa=1012.1, gas_res_ohm=30000.0, source="recorded"),
         ])
         db.add(models.WeightReading(batch_id="B1", ts=t0, weight_g=1045.0, weight_loss_pct=0.48))
         db.commit()
@@ -63,7 +63,7 @@ def test_csv_export_headers_columns_and_filters(client):
     assert res_all.headers["x-content-type-options"] == "nosniff"
     rows = list(csv.DictReader(io.StringIO(res_all.text)))
     assert len(rows) == 3
-    assert set(["timestamp", "source", "mode", "temp_c", "rh_pct", "gas_res_ohm", "gas_deviation_pct", "weight_B1_g"]).issubset(rows[0].keys())
+    assert set(["timestamp", "source", "mode", "temp_c", "pressure_hpa", "gas_res_ohm", "gas_deviation_pct", "weight_B1_g"]).issubset(rows[0].keys())
     assert rows[0]["weight_B1_g"] == "1045.0"
 
     # Source filter
@@ -97,7 +97,7 @@ def test_csv_export_rfc4180_quoting_and_large_streaming(client):
             models.AmbientTelemetry(
                 ts=t0 + timedelta(minutes=i),
                 temp_c=23.0 + (i % 5) * 0.2,
-                rh_pct=84.0,
+                pressure_hpa=1013.0,
                 gas_res_ohm=45000.0 - i * 10.0,
                 source="simulated",
             )
