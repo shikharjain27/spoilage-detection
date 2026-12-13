@@ -33,7 +33,13 @@ ENV/
 *.sqlite3
 
 # Uploaded & Temporary Images
-data/
+data/*
+!data/recorded_run/
+!data/recorded_run/**
+!data/runs/
+!data/runs/**
+!data/simulated_images/
+!data/simulated_images/**
 uploads/
 captured_images/
 *.jpg
@@ -41,6 +47,9 @@ captured_images/
 *.png
 !dashboard/assets/*.png
 !dashboard/assets/*.jpg
+!data/recorded_run/**/*.jpg
+!data/runs/**/*.jpg
+!data/simulated_images/**/*.jpg
 
 # ML Models & Checkpoints
 *.pth

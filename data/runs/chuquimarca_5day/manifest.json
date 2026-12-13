@@ -1,0 +1,860 @@
+{
+  "run_id": "chuquimarca_5day",
+  "title": "5-Day Multi-Batch Time-Lapse Replay (Cavendish & Grand Naine)",
+  "description": "40-tick fixed-camera banana ripening time-lapse across 2 batches synchronized with monotonic telemetry.",
+  "duration_days": 5,
+  "step_hours": 3,
+  "total_ticks": 40,
+  "batches": {
+    "B1": {
+      "name": "Cavendish Crate (High Loss \u2014 Fast Spoiling)",
+      "initial_weight_g": 1200.0
+    },
+    "B2": {
+      "name": "Grand Naine Crate (Fresh \u2192 Overripe)",
+      "initial_weight_g": 1050.0
+    }
+  },
+  "checkpoints": [
+    {
+      "tick_idx": 0,
+      "hour_offset": 0.0,
+      "elapsed_days": 0.0,
+      "timestamp": "2026-11-12T06:00:00+00:00",
+      "ambient": {
+        "temp_c": 24.59,
+        "pressure_hpa": 1013.8,
+        "gas_res_ohm": 45000.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1200.0,
+          "image_file": "B1_tick_000.jpg"
+        },
+        "B2": {
+          "weight_g": 1050.0,
+          "image_file": "B2_tick_000.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 1,
+      "hour_offset": 3.08,
+      "elapsed_days": 0.13,
+      "timestamp": "2026-11-12T09:04:48+00:00",
+      "ambient": {
+        "temp_c": 24.85,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 44748.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1195.5,
+          "image_file": "B1_tick_001.jpg"
+        },
+        "B2": {
+          "weight_g": 1048.4,
+          "image_file": "B2_tick_001.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 2,
+      "hour_offset": 6.15,
+      "elapsed_days": 0.26,
+      "timestamp": "2026-11-12T12:09:00+00:00",
+      "ambient": {
+        "temp_c": 25.1,
+        "pressure_hpa": 1012.6,
+        "gas_res_ohm": 44441.6
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1191.0,
+          "image_file": "B1_tick_002.jpg"
+        },
+        "B2": {
+          "weight_g": 1046.9,
+          "image_file": "B2_tick_002.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 3,
+      "hour_offset": 9.23,
+      "elapsed_days": 0.38,
+      "timestamp": "2026-11-12T15:13:48+00:00",
+      "ambient": {
+        "temp_c": 25.22,
+        "pressure_hpa": 1012.4,
+        "gas_res_ohm": 44110.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1186.8,
+          "image_file": "B1_tick_003.jpg"
+        },
+        "B2": {
+          "weight_g": 1045.4,
+          "image_file": "B2_tick_003.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 4,
+      "hour_offset": 12.31,
+      "elapsed_days": 0.51,
+      "timestamp": "2026-11-12T18:18:36+00:00",
+      "ambient": {
+        "temp_c": 25.16,
+        "pressure_hpa": 1012.7,
+        "gas_res_ohm": 43760.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1182.3,
+          "image_file": "B1_tick_004.jpg"
+        },
+        "B2": {
+          "weight_g": 1043.8,
+          "image_file": "B2_tick_004.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 5,
+      "hour_offset": 15.38,
+      "elapsed_days": 0.64,
+      "timestamp": "2026-11-12T21:22:48+00:00",
+      "ambient": {
+        "temp_c": 24.98,
+        "pressure_hpa": 1013.3,
+        "gas_res_ohm": 43398.5
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1177.9,
+          "image_file": "B1_tick_005.jpg"
+        },
+        "B2": {
+          "weight_g": 1042.3,
+          "image_file": "B2_tick_005.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 6,
+      "hour_offset": 18.46,
+      "elapsed_days": 0.77,
+      "timestamp": "2026-11-13T00:27:36+00:00",
+      "ambient": {
+        "temp_c": 24.81,
+        "pressure_hpa": 1013.8,
+        "gas_res_ohm": 43024.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1173.6,
+          "image_file": "B1_tick_006.jpg"
+        },
+        "B2": {
+          "weight_g": 1040.7,
+          "image_file": "B2_tick_006.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 7,
+      "hour_offset": 21.54,
+      "elapsed_days": 0.9,
+      "timestamp": "2026-11-13T03:32:24+00:00",
+      "ambient": {
+        "temp_c": 24.79,
+        "pressure_hpa": 1014.0,
+        "gas_res_ohm": 42641.8
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1169.1,
+          "image_file": "B1_tick_007.jpg"
+        },
+        "B2": {
+          "weight_g": 1039.2,
+          "image_file": "B2_tick_007.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 8,
+      "hour_offset": 24.62,
+      "elapsed_days": 1.03,
+      "timestamp": "2026-11-13T06:37:12+00:00",
+      "ambient": {
+        "temp_c": 24.95,
+        "pressure_hpa": 1013.7,
+        "gas_res_ohm": 42250.3
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1164.5,
+          "image_file": "B1_tick_008.jpg"
+        },
+        "B2": {
+          "weight_g": 1037.6,
+          "image_file": "B2_tick_008.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 9,
+      "hour_offset": 27.69,
+      "elapsed_days": 1.15,
+      "timestamp": "2026-11-13T09:41:24+00:00",
+      "ambient": {
+        "temp_c": 25.22,
+        "pressure_hpa": 1013.1,
+        "gas_res_ohm": 41851.5
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1160.1,
+          "image_file": "B1_tick_009.jpg"
+        },
+        "B2": {
+          "weight_g": 1036.0,
+          "image_file": "B2_tick_009.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 10,
+      "hour_offset": 30.77,
+      "elapsed_days": 1.28,
+      "timestamp": "2026-11-13T12:46:12+00:00",
+      "ambient": {
+        "temp_c": 25.46,
+        "pressure_hpa": 1012.5,
+        "gas_res_ohm": 41445.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1155.3,
+          "image_file": "B1_tick_010.jpg"
+        },
+        "B2": {
+          "weight_g": 1034.4,
+          "image_file": "B2_tick_010.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 11,
+      "hour_offset": 33.85,
+      "elapsed_days": 1.41,
+      "timestamp": "2026-11-13T15:51:00+00:00",
+      "ambient": {
+        "temp_c": 25.54,
+        "pressure_hpa": 1012.4,
+        "gas_res_ohm": 41034.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1150.7,
+          "image_file": "B1_tick_011.jpg"
+        },
+        "B2": {
+          "weight_g": 1032.7,
+          "image_file": "B2_tick_011.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 12,
+      "hour_offset": 36.92,
+      "elapsed_days": 1.54,
+      "timestamp": "2026-11-13T18:55:12+00:00",
+      "ambient": {
+        "temp_c": 25.45,
+        "pressure_hpa": 1012.8,
+        "gas_res_ohm": 40616.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1146.2,
+          "image_file": "B1_tick_012.jpg"
+        },
+        "B2": {
+          "weight_g": 1031.2,
+          "image_file": "B2_tick_012.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 13,
+      "hour_offset": 40.0,
+      "elapsed_days": 1.67,
+      "timestamp": "2026-11-13T22:00:00+00:00",
+      "ambient": {
+        "temp_c": 25.26,
+        "pressure_hpa": 1013.4,
+        "gas_res_ohm": 40194.3
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1142.0,
+          "image_file": "B1_tick_013.jpg"
+        },
+        "B2": {
+          "weight_g": 1029.7,
+          "image_file": "B2_tick_013.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 14,
+      "hour_offset": 43.08,
+      "elapsed_days": 1.79,
+      "timestamp": "2026-11-14T01:04:48+00:00",
+      "ambient": {
+        "temp_c": 25.11,
+        "pressure_hpa": 1013.9,
+        "gas_res_ohm": 39766.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1138.1,
+          "image_file": "B1_tick_014.jpg"
+        },
+        "B2": {
+          "weight_g": 1028.3,
+          "image_file": "B2_tick_014.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 15,
+      "hour_offset": 46.15,
+      "elapsed_days": 1.92,
+      "timestamp": "2026-11-14T04:09:00+00:00",
+      "ambient": {
+        "temp_c": 25.13,
+        "pressure_hpa": 1014.0,
+        "gas_res_ohm": 39334.6
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1133.5,
+          "image_file": "B1_tick_015.jpg"
+        },
+        "B2": {
+          "weight_g": 1026.7,
+          "image_file": "B2_tick_015.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 16,
+      "hour_offset": 49.23,
+      "elapsed_days": 2.05,
+      "timestamp": "2026-11-14T07:13:48+00:00",
+      "ambient": {
+        "temp_c": 25.32,
+        "pressure_hpa": 1013.6,
+        "gas_res_ohm": 38898.1
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1128.7,
+          "image_file": "B1_tick_016.jpg"
+        },
+        "B2": {
+          "weight_g": 1025.0,
+          "image_file": "B2_tick_016.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 17,
+      "hour_offset": 52.31,
+      "elapsed_days": 2.18,
+      "timestamp": "2026-11-14T10:18:36+00:00",
+      "ambient": {
+        "temp_c": 25.6,
+        "pressure_hpa": 1012.9,
+        "gas_res_ohm": 38457.5
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1123.6,
+          "image_file": "B1_tick_017.jpg"
+        },
+        "B2": {
+          "weight_g": 1023.3,
+          "image_file": "B2_tick_017.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 18,
+      "hour_offset": 55.38,
+      "elapsed_days": 2.31,
+      "timestamp": "2026-11-14T13:22:48+00:00",
+      "ambient": {
+        "temp_c": 25.81,
+        "pressure_hpa": 1012.5,
+        "gas_res_ohm": 38013.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1118.6,
+          "image_file": "B1_tick_018.jpg"
+        },
+        "B2": {
+          "weight_g": 1021.5,
+          "image_file": "B2_tick_018.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 19,
+      "hour_offset": 58.46,
+      "elapsed_days": 2.44,
+      "timestamp": "2026-11-14T16:27:36+00:00",
+      "ambient": {
+        "temp_c": 25.86,
+        "pressure_hpa": 1012.5,
+        "gas_res_ohm": 37564.8
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1113.9,
+          "image_file": "B1_tick_019.jpg"
+        },
+        "B2": {
+          "weight_g": 1019.9,
+          "image_file": "B2_tick_019.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 20,
+      "hour_offset": 61.54,
+      "elapsed_days": 2.56,
+      "timestamp": "2026-11-14T19:32:24+00:00",
+      "ambient": {
+        "temp_c": 25.73,
+        "pressure_hpa": 1012.9,
+        "gas_res_ohm": 37113.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1110.0,
+          "image_file": "B1_tick_020.jpg"
+        },
+        "B2": {
+          "weight_g": 1018.5,
+          "image_file": "B2_tick_020.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 21,
+      "hour_offset": 64.62,
+      "elapsed_days": 2.69,
+      "timestamp": "2026-11-14T22:37:12+00:00",
+      "ambient": {
+        "temp_c": 25.54,
+        "pressure_hpa": 1013.5,
+        "gas_res_ohm": 36657.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1105.9,
+          "image_file": "B1_tick_021.jpg"
+        },
+        "B2": {
+          "weight_g": 1017.1,
+          "image_file": "B2_tick_021.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 22,
+      "hour_offset": 67.69,
+      "elapsed_days": 2.82,
+      "timestamp": "2026-11-15T01:41:24+00:00",
+      "ambient": {
+        "temp_c": 25.42,
+        "pressure_hpa": 1014.0,
+        "gas_res_ohm": 36199.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1101.6,
+          "image_file": "B1_tick_022.jpg"
+        },
+        "B2": {
+          "weight_g": 1015.6,
+          "image_file": "B2_tick_022.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 23,
+      "hour_offset": 70.77,
+      "elapsed_days": 2.95,
+      "timestamp": "2026-11-15T04:46:12+00:00",
+      "ambient": {
+        "temp_c": 25.48,
+        "pressure_hpa": 1013.9,
+        "gas_res_ohm": 35737.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1097.0,
+          "image_file": "B1_tick_023.jpg"
+        },
+        "B2": {
+          "weight_g": 1013.9,
+          "image_file": "B2_tick_023.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 24,
+      "hour_offset": 73.85,
+      "elapsed_days": 3.08,
+      "timestamp": "2026-11-15T07:51:00+00:00",
+      "ambient": {
+        "temp_c": 25.7,
+        "pressure_hpa": 1013.4,
+        "gas_res_ohm": 35273.3
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1091.8,
+          "image_file": "B1_tick_024.jpg"
+        },
+        "B2": {
+          "weight_g": 1012.1,
+          "image_file": "B2_tick_024.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 25,
+      "hour_offset": 76.92,
+      "elapsed_days": 3.21,
+      "timestamp": "2026-11-15T10:55:12+00:00",
+      "ambient": {
+        "temp_c": 25.97,
+        "pressure_hpa": 1012.8,
+        "gas_res_ohm": 34805.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1086.5,
+          "image_file": "B1_tick_025.jpg"
+        },
+        "B2": {
+          "weight_g": 1010.3,
+          "image_file": "B2_tick_025.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 26,
+      "hour_offset": 80.0,
+      "elapsed_days": 3.33,
+      "timestamp": "2026-11-15T14:00:00+00:00",
+      "ambient": {
+        "temp_c": 26.16,
+        "pressure_hpa": 1012.4,
+        "gas_res_ohm": 34335.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1081.6,
+          "image_file": "B1_tick_026.jpg"
+        },
+        "B2": {
+          "weight_g": 1008.6,
+          "image_file": "B2_tick_026.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 27,
+      "hour_offset": 83.08,
+      "elapsed_days": 3.46,
+      "timestamp": "2026-11-15T17:04:48+00:00",
+      "ambient": {
+        "temp_c": 26.16,
+        "pressure_hpa": 1012.5,
+        "gas_res_ohm": 33862.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1077.0,
+          "image_file": "B1_tick_027.jpg"
+        },
+        "B2": {
+          "weight_g": 1007.0,
+          "image_file": "B2_tick_027.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 28,
+      "hour_offset": 86.15,
+      "elapsed_days": 3.59,
+      "timestamp": "2026-11-15T20:09:00+00:00",
+      "ambient": {
+        "temp_c": 26.01,
+        "pressure_hpa": 1013.0,
+        "gas_res_ohm": 33386.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1072.9,
+          "image_file": "B1_tick_028.jpg"
+        },
+        "B2": {
+          "weight_g": 1005.5,
+          "image_file": "B2_tick_028.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 29,
+      "hour_offset": 89.23,
+      "elapsed_days": 3.72,
+      "timestamp": "2026-11-15T23:13:48+00:00",
+      "ambient": {
+        "temp_c": 25.83,
+        "pressure_hpa": 1013.6,
+        "gas_res_ohm": 32908.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1068.9,
+          "image_file": "B1_tick_029.jpg"
+        },
+        "B2": {
+          "weight_g": 1004.1,
+          "image_file": "B2_tick_029.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 30,
+      "hour_offset": 92.31,
+      "elapsed_days": 3.85,
+      "timestamp": "2026-11-16T02:18:36+00:00",
+      "ambient": {
+        "temp_c": 25.74,
+        "pressure_hpa": 1014.0,
+        "gas_res_ohm": 32427.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1064.6,
+          "image_file": "B1_tick_030.jpg"
+        },
+        "B2": {
+          "weight_g": 1002.6,
+          "image_file": "B2_tick_030.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 31,
+      "hour_offset": 95.38,
+      "elapsed_days": 3.97,
+      "timestamp": "2026-11-16T05:22:48+00:00",
+      "ambient": {
+        "temp_c": 25.83,
+        "pressure_hpa": 1013.9,
+        "gas_res_ohm": 31944.6
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1060.1,
+          "image_file": "B1_tick_031.jpg"
+        },
+        "B2": {
+          "weight_g": 1001.0,
+          "image_file": "B2_tick_031.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 32,
+      "hour_offset": 98.46,
+      "elapsed_days": 4.1,
+      "timestamp": "2026-11-16T08:27:36+00:00",
+      "ambient": {
+        "temp_c": 26.07,
+        "pressure_hpa": 1013.3,
+        "gas_res_ohm": 31459.1
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1054.6,
+          "image_file": "B1_tick_032.jpg"
+        },
+        "B2": {
+          "weight_g": 999.1,
+          "image_file": "B2_tick_032.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 33,
+      "hour_offset": 101.54,
+      "elapsed_days": 4.23,
+      "timestamp": "2026-11-16T11:32:24+00:00",
+      "ambient": {
+        "temp_c": 26.34,
+        "pressure_hpa": 1012.7,
+        "gas_res_ohm": 30971.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1049.0,
+          "image_file": "B1_tick_033.jpg"
+        },
+        "B2": {
+          "weight_g": 997.1,
+          "image_file": "B2_tick_033.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 34,
+      "hour_offset": 104.62,
+      "elapsed_days": 4.36,
+      "timestamp": "2026-11-16T14:37:12+00:00",
+      "ambient": {
+        "temp_c": 26.49,
+        "pressure_hpa": 1012.4,
+        "gas_res_ohm": 30481.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1043.7,
+          "image_file": "B1_tick_034.jpg"
+        },
+        "B2": {
+          "weight_g": 995.3,
+          "image_file": "B2_tick_034.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 35,
+      "hour_offset": 107.69,
+      "elapsed_days": 4.49,
+      "timestamp": "2026-11-16T17:41:24+00:00",
+      "ambient": {
+        "temp_c": 26.46,
+        "pressure_hpa": 1012.6,
+        "gas_res_ohm": 29989.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1039.2,
+          "image_file": "B1_tick_035.jpg"
+        },
+        "B2": {
+          "weight_g": 993.7,
+          "image_file": "B2_tick_035.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 36,
+      "hour_offset": 110.77,
+      "elapsed_days": 4.62,
+      "timestamp": "2026-11-16T20:46:12+00:00",
+      "ambient": {
+        "temp_c": 26.3,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 29495.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1035.2,
+          "image_file": "B1_tick_036.jpg"
+        },
+        "B2": {
+          "weight_g": 992.3,
+          "image_file": "B2_tick_036.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 37,
+      "hour_offset": 113.85,
+      "elapsed_days": 4.74,
+      "timestamp": "2026-11-16T23:51:00+00:00",
+      "ambient": {
+        "temp_c": 26.11,
+        "pressure_hpa": 1013.7,
+        "gas_res_ohm": 28998.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1031.7,
+          "image_file": "B1_tick_037.jpg"
+        },
+        "B2": {
+          "weight_g": 991.1,
+          "image_file": "B2_tick_037.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 38,
+      "hour_offset": 116.92,
+      "elapsed_days": 4.87,
+      "timestamp": "2026-11-17T02:55:12+00:00",
+      "ambient": {
+        "temp_c": 26.06,
+        "pressure_hpa": 1014.0,
+        "gas_res_ohm": 28500.3
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1027.3,
+          "image_file": "B1_tick_038.jpg"
+        },
+        "B2": {
+          "weight_g": 989.6,
+          "image_file": "B2_tick_038.jpg"
+        }
+      }
+    },
+    {
+      "tick_idx": 39,
+      "hour_offset": 120.0,
+      "elapsed_days": 5.0,
+      "timestamp": "2026-11-17T06:00:00+00:00",
+      "ambient": {
+        "temp_c": 26.19,
+        "pressure_hpa": 1013.8,
+        "gas_res_ohm": 28000.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1022.1,
+          "image_file": "B1_tick_039.jpg"
+        },
+        "B2": {
+          "weight_g": 987.8,
+          "image_file": "B2_tick_039.jpg"
+        }
+      }
+    }
+  ]
+}

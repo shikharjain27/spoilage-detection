@@ -1,0 +1,1540 @@
+{
+  "title": "5-Day Multi-Batch Real Banana Monitoring Run",
+  "description": "Continuous logging of 3 banana bunches across standard ripening cycle.",
+  "duration_days": 5,
+  "total_checkpoints": 41,
+  "created_at": "2026-12-11T17:53:02.442120+00:00",
+  "batches": {
+    "B1": {
+      "name": "Robusta Cluster",
+      "initial_weight_g": 1050.0
+    },
+    "B2": {
+      "name": "Cavendish Cluster (High Transpiration)",
+      "initial_weight_g": 1200.0
+    },
+    "B3": {
+      "name": "Grand Naine (Firm Green)",
+      "initial_weight_g": 950.0
+    }
+  },
+  "checkpoints": [
+    {
+      "hour_offset": 0,
+      "elapsed_days": 0.0,
+      "timestamp": "2026-12-06T17:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.52,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 45125.9,
+        "co2_ppm": 574.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1050.1,
+          "stage": 2.2,
+          "predicted_rsl_days": 3.1,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour0.jpg"
+        },
+        "B2": {
+          "weight_g": 1200.2,
+          "stage": 4.5,
+          "predicted_rsl_days": 1.5,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour0.jpg"
+        },
+        "B3": {
+          "weight_g": 950.0,
+          "stage": 1.5,
+          "predicted_rsl_days": 3.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour0.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 3,
+      "elapsed_days": 0.1,
+      "timestamp": "2026-12-06T20:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.97,
+        "pressure_hpa": 1014.3,
+        "gas_res_ohm": 44572.4,
+        "co2_ppm": 541.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1048.0,
+          "stage": 2.34,
+          "predicted_rsl_days": 3.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour3.jpg"
+        },
+        "B2": {
+          "weight_g": 1195.5,
+          "stage": 4.64,
+          "predicted_rsl_days": 1.6,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour3.jpg"
+        },
+        "B3": {
+          "weight_g": 949.1,
+          "stage": 1.64,
+          "predicted_rsl_days": 4.1,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour3.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 6,
+      "elapsed_days": 0.2,
+      "timestamp": "2026-12-06T23:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.52,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 44420.3,
+        "co2_ppm": 504.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1046.7,
+          "stage": 2.44,
+          "predicted_rsl_days": 4.2,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour6.jpg"
+        },
+        "B2": {
+          "weight_g": 1191.3,
+          "stage": 4.74,
+          "predicted_rsl_days": 1.9,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour6.jpg"
+        },
+        "B3": {
+          "weight_g": 948.1,
+          "stage": 1.74,
+          "predicted_rsl_days": 4.8,
+          "urgency_level": "LOW",
+          "recommendation": "Hold in Storage \u2014 Produce is firm and stable; keep in cool, dark storage.",
+          "image_file": "B3_hour6.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 9,
+      "elapsed_days": 0.4,
+      "timestamp": "2026-12-07T02:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 22.47,
+        "pressure_hpa": 1012.1,
+        "gas_res_ohm": 43927.9,
+        "co2_ppm": 481.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1045.1,
+          "stage": 2.53,
+          "predicted_rsl_days": 4.4,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour9.jpg"
+        },
+        "B2": {
+          "weight_g": 1187.4,
+          "stage": 4.83,
+          "predicted_rsl_days": 1.9,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour9.jpg"
+        },
+        "B3": {
+          "weight_g": 947.4,
+          "stage": 1.83,
+          "predicted_rsl_days": 5.1,
+          "urgency_level": "LOW",
+          "recommendation": "Hold in Storage \u2014 Produce is firm and stable; keep in cool, dark storage.",
+          "image_file": "B3_hour9.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 12,
+      "elapsed_days": 0.5,
+      "timestamp": "2026-12-07T05:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.37,
+        "pressure_hpa": 1013.1,
+        "gas_res_ohm": 43625.7,
+        "co2_ppm": 503.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1043.1,
+          "stage": 2.67,
+          "predicted_rsl_days": 4.0,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour12.jpg"
+        },
+        "B2": {
+          "weight_g": 1182.8,
+          "stage": 4.97,
+          "predicted_rsl_days": 1.7,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour12.jpg"
+        },
+        "B3": {
+          "weight_g": 946.4,
+          "stage": 1.97,
+          "predicted_rsl_days": 4.6,
+          "urgency_level": "LOW",
+          "recommendation": "Hold in Storage \u2014 Produce is firm and stable; keep in cool, dark storage.",
+          "image_file": "B3_hour12.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 15,
+      "elapsed_days": 0.6,
+      "timestamp": "2026-12-07T08:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.99,
+        "pressure_hpa": 1014.5,
+        "gas_res_ohm": 42979.7,
+        "co2_ppm": 534.5
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1040.8,
+          "stage": 2.91,
+          "predicted_rsl_days": 3.1,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour15.jpg"
+        },
+        "B2": {
+          "weight_g": 1176.9,
+          "stage": 5.21,
+          "predicted_rsl_days": 1.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour15.jpg"
+        },
+        "B3": {
+          "weight_g": 945.3,
+          "stage": 2.21,
+          "predicted_rsl_days": 3.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour15.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 18,
+      "elapsed_days": 0.8,
+      "timestamp": "2026-12-07T11:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.28,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 42800.3,
+        "co2_ppm": 583.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1038.2,
+          "stage": 3.2,
+          "predicted_rsl_days": 2.5,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour18.jpg"
+        },
+        "B2": {
+          "weight_g": 1170.9,
+          "stage": 5.5,
+          "predicted_rsl_days": 0.9,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour18.jpg"
+        },
+        "B3": {
+          "weight_g": 943.9,
+          "stage": 2.5,
+          "predicted_rsl_days": 2.9,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour18.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 21,
+      "elapsed_days": 0.9,
+      "timestamp": "2026-12-07T14:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 29.64,
+        "pressure_hpa": 1012.0,
+        "gas_res_ohm": 42296.7,
+        "co2_ppm": 602.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1035.7,
+          "stage": 3.48,
+          "predicted_rsl_days": 2.1,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour21.jpg"
+        },
+        "B2": {
+          "weight_g": 1165.0,
+          "stage": 5.78,
+          "predicted_rsl_days": 0.6,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour21.jpg"
+        },
+        "B3": {
+          "weight_g": 942.3,
+          "stage": 2.78,
+          "predicted_rsl_days": 2.5,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour21.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 24,
+      "elapsed_days": 1.0,
+      "timestamp": "2026-12-07T17:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.69,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 42060.5,
+        "co2_ppm": 579.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1034.0,
+          "stage": 3.57,
+          "predicted_rsl_days": 2.1,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour24.jpg"
+        },
+        "B2": {
+          "weight_g": 1160.5,
+          "stage": 5.87,
+          "predicted_rsl_days": 0.6,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour24.jpg"
+        },
+        "B3": {
+          "weight_g": 941.7,
+          "stage": 2.87,
+          "predicted_rsl_days": 2.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour24.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 27,
+      "elapsed_days": 1.1,
+      "timestamp": "2026-12-07T20:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 26.22,
+        "pressure_hpa": 1014.3,
+        "gas_res_ohm": 41585.7,
+        "co2_ppm": 542.8
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1033.2,
+          "stage": 3.5,
+          "predicted_rsl_days": 2.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour27.jpg"
+        },
+        "B2": {
+          "weight_g": 1158.3,
+          "stage": 5.8,
+          "predicted_rsl_days": 0.8,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour27.jpg"
+        },
+        "B3": {
+          "weight_g": 941.3,
+          "stage": 2.8,
+          "predicted_rsl_days": 3.1,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour27.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 30,
+      "elapsed_days": 1.2,
+      "timestamp": "2026-12-07T23:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.61,
+        "pressure_hpa": 1013.3,
+        "gas_res_ohm": 41302.2,
+        "co2_ppm": 512.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1032.6,
+          "stage": 3.4,
+          "predicted_rsl_days": 3.2,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour30.jpg"
+        },
+        "B2": {
+          "weight_g": 1156.6,
+          "stage": 5.7,
+          "predicted_rsl_days": 1.0,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour30.jpg"
+        },
+        "B3": {
+          "weight_g": 940.6,
+          "stage": 2.7,
+          "predicted_rsl_days": 3.8,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour30.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 33,
+      "elapsed_days": 1.4,
+      "timestamp": "2026-12-08T02:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 22.57,
+        "pressure_hpa": 1011.9,
+        "gas_res_ohm": 40916.8,
+        "co2_ppm": 480.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1031.3,
+          "stage": 3.43,
+          "predicted_rsl_days": 3.4,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour33.jpg"
+        },
+        "B2": {
+          "weight_g": 1153.9,
+          "stage": 5.73,
+          "predicted_rsl_days": 1.1,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B2_hour33.jpg"
+        },
+        "B3": {
+          "weight_g": 940.3,
+          "stage": 2.73,
+          "predicted_rsl_days": 4.0,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour33.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 36,
+      "elapsed_days": 1.5,
+      "timestamp": "2026-12-08T05:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.4,
+        "pressure_hpa": 1013.1,
+        "gas_res_ohm": 40915.3,
+        "co2_ppm": 500.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1029.3,
+          "stage": 3.62,
+          "predicted_rsl_days": 3.0,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B1_hour36.jpg"
+        },
+        "B2": {
+          "weight_g": 1148.3,
+          "stage": 5.92,
+          "predicted_rsl_days": 0.9,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour36.jpg"
+        },
+        "B3": {
+          "weight_g": 938.8,
+          "stage": 2.92,
+          "predicted_rsl_days": 3.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour36.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 39,
+      "elapsed_days": 1.6,
+      "timestamp": "2026-12-08T08:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.81,
+        "pressure_hpa": 1014.5,
+        "gas_res_ohm": 40533.3,
+        "co2_ppm": 546.3
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1026.0,
+          "stage": 4.02,
+          "predicted_rsl_days": 2.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour39.jpg"
+        },
+        "B2": {
+          "weight_g": 1140.5,
+          "stage": 6.32,
+          "predicted_rsl_days": 0.5,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour39.jpg"
+        },
+        "B3": {
+          "weight_g": 937.3,
+          "stage": 3.32,
+          "predicted_rsl_days": 2.8,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour39.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 42,
+      "elapsed_days": 1.8,
+      "timestamp": "2026-12-08T11:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.46,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 39815.6,
+        "co2_ppm": 579.8
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1022.5,
+          "stage": 4.56,
+          "predicted_rsl_days": 1.5,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour42.jpg"
+        },
+        "B2": {
+          "weight_g": 1131.5,
+          "stage": 6.86,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour42.jpg"
+        },
+        "B3": {
+          "weight_g": 935.5,
+          "stage": 3.86,
+          "predicted_rsl_days": 1.9,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour42.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 45,
+      "elapsed_days": 1.9,
+      "timestamp": "2026-12-08T14:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 29.37,
+        "pressure_hpa": 1012.0,
+        "gas_res_ohm": 39551.1,
+        "co2_ppm": 596.8
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1019.6,
+          "stage": 4.89,
+          "predicted_rsl_days": 1.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour45.jpg"
+        },
+        "B2": {
+          "weight_g": 1125.0,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour45.jpg"
+        },
+        "B3": {
+          "weight_g": 933.9,
+          "stage": 4.19,
+          "predicted_rsl_days": 1.6,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour45.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 48,
+      "elapsed_days": 2.0,
+      "timestamp": "2026-12-08T17:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.64,
+        "pressure_hpa": 1013.0,
+        "gas_res_ohm": 39254.1,
+        "co2_ppm": 571.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1018.4,
+          "stage": 4.93,
+          "predicted_rsl_days": 1.3,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour48.jpg"
+        },
+        "B2": {
+          "weight_g": 1121.4,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour48.jpg"
+        },
+        "B3": {
+          "weight_g": 933.4,
+          "stage": 4.23,
+          "predicted_rsl_days": 1.7,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour48.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 51,
+      "elapsed_days": 2.1,
+      "timestamp": "2026-12-08T20:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 26.12,
+        "pressure_hpa": 1014.4,
+        "gas_res_ohm": 39006.1,
+        "co2_ppm": 539.5
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1018.4,
+          "stage": 4.64,
+          "predicted_rsl_days": 1.7,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour51.jpg"
+        },
+        "B2": {
+          "weight_g": 1121.5,
+          "stage": 6.94,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour51.jpg"
+        },
+        "B3": {
+          "weight_g": 933.1,
+          "stage": 3.94,
+          "predicted_rsl_days": 2.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour51.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 54,
+      "elapsed_days": 2.2,
+      "timestamp": "2026-12-08T23:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.69,
+        "pressure_hpa": 1013.4,
+        "gas_res_ohm": 38611.4,
+        "co2_ppm": 498.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1018.5,
+          "stage": 4.38,
+          "predicted_rsl_days": 2.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour54.jpg"
+        },
+        "B2": {
+          "weight_g": 1122.1,
+          "stage": 6.68,
+          "predicted_rsl_days": 0.2,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour54.jpg"
+        },
+        "B3": {
+          "weight_g": 933.4,
+          "stage": 3.68,
+          "predicted_rsl_days": 2.8,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour54.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 57,
+      "elapsed_days": 2.4,
+      "timestamp": "2026-12-09T02:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 22.39,
+        "pressure_hpa": 1012.1,
+        "gas_res_ohm": 38164.2,
+        "co2_ppm": 491.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1017.9,
+          "stage": 4.3,
+          "predicted_rsl_days": 2.5,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour57.jpg"
+        },
+        "B2": {
+          "weight_g": 1120.4,
+          "stage": 6.6,
+          "predicted_rsl_days": 0.3,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour57.jpg"
+        },
+        "B3": {
+          "weight_g": 932.9,
+          "stage": 3.6,
+          "predicted_rsl_days": 3.1,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour57.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 60,
+      "elapsed_days": 2.5,
+      "timestamp": "2026-12-09T05:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.53,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 37719.0,
+        "co2_ppm": 499.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1015.1,
+          "stage": 4.59,
+          "predicted_rsl_days": 2.0,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour60.jpg"
+        },
+        "B2": {
+          "weight_g": 1113.7,
+          "stage": 6.89,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour60.jpg"
+        },
+        "B3": {
+          "weight_g": 931.5,
+          "stage": 3.89,
+          "predicted_rsl_days": 2.6,
+          "urgency_level": "MODERATE",
+          "recommendation": "Normal Rotation \u2014 Maintain current shelf placement; ensure adequate air circulation and monitor temperature.",
+          "image_file": "B3_hour60.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 63,
+      "elapsed_days": 2.6,
+      "timestamp": "2026-12-09T08:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.92,
+        "pressure_hpa": 1014.4,
+        "gas_res_ohm": 37544.5,
+        "co2_ppm": 543.5
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1011.2,
+          "stage": 5.17,
+          "predicted_rsl_days": 1.3,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour63.jpg"
+        },
+        "B2": {
+          "weight_g": 1103.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour63.jpg"
+        },
+        "B3": {
+          "weight_g": 929.3,
+          "stage": 4.47,
+          "predicted_rsl_days": 1.8,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour63.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 66,
+      "elapsed_days": 2.8,
+      "timestamp": "2026-12-09T11:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.38,
+        "pressure_hpa": 1013.1,
+        "gas_res_ohm": 36968.8,
+        "co2_ppm": 583.6
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1006.6,
+          "stage": 5.89,
+          "predicted_rsl_days": 0.7,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour66.jpg"
+        },
+        "B2": {
+          "weight_g": 1092.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour66.jpg"
+        },
+        "B3": {
+          "weight_g": 927.0,
+          "stage": 5.19,
+          "predicted_rsl_days": 1.1,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour66.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 69,
+      "elapsed_days": 2.9,
+      "timestamp": "2026-12-09T14:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 29.61,
+        "pressure_hpa": 1012.1,
+        "gas_res_ohm": 36956.1,
+        "co2_ppm": 600.3
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1003.3,
+          "stage": 6.4,
+          "predicted_rsl_days": 0.3,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour69.jpg"
+        },
+        "B2": {
+          "weight_g": 1084.4,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour69.jpg"
+        },
+        "B3": {
+          "weight_g": 925.3,
+          "stage": 5.7,
+          "predicted_rsl_days": 0.7,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour69.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 72,
+      "elapsed_days": 3.0,
+      "timestamp": "2026-12-09T17:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.44,
+        "pressure_hpa": 1013.1,
+        "gas_res_ohm": 36255.0,
+        "co2_ppm": 570.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1002.5,
+          "stage": 6.24,
+          "predicted_rsl_days": 0.4,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour72.jpg"
+        },
+        "B2": {
+          "weight_g": 1082.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour72.jpg"
+        },
+        "B3": {
+          "weight_g": 925.0,
+          "stage": 5.54,
+          "predicted_rsl_days": 0.9,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour72.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 75,
+      "elapsed_days": 3.1,
+      "timestamp": "2026-12-09T20:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.98,
+        "pressure_hpa": 1014.3,
+        "gas_res_ohm": 36105.4,
+        "co2_ppm": 535.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1003.6,
+          "stage": 5.75,
+          "predicted_rsl_days": 0.9,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour75.jpg"
+        },
+        "B2": {
+          "weight_g": 1084.9,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour75.jpg"
+        },
+        "B3": {
+          "weight_g": 925.5,
+          "stage": 5.05,
+          "predicted_rsl_days": 1.4,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour75.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 78,
+      "elapsed_days": 3.2,
+      "timestamp": "2026-12-09T23:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.69,
+        "pressure_hpa": 1013.3,
+        "gas_res_ohm": 35840.9,
+        "co2_ppm": 502.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1004.5,
+          "stage": 5.35,
+          "predicted_rsl_days": 1.3,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour78.jpg"
+        },
+        "B2": {
+          "weight_g": 1087.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour78.jpg"
+        },
+        "B3": {
+          "weight_g": 926.1,
+          "stage": 4.65,
+          "predicted_rsl_days": 1.9,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour78.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 81,
+      "elapsed_days": 3.4,
+      "timestamp": "2026-12-10T02:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 22.52,
+        "pressure_hpa": 1011.9,
+        "gas_res_ohm": 35364.0,
+        "co2_ppm": 486.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1004.4,
+          "stage": 5.21,
+          "predicted_rsl_days": 1.6,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour81.jpg"
+        },
+        "B2": {
+          "weight_g": 1086.9,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour81.jpg"
+        },
+        "B3": {
+          "weight_g": 925.8,
+          "stage": 4.51,
+          "predicted_rsl_days": 2.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour81.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 84,
+      "elapsed_days": 3.5,
+      "timestamp": "2026-12-10T05:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.39,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 34731.0,
+        "co2_ppm": 510.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 1001.5,
+          "stage": 5.52,
+          "predicted_rsl_days": 1.2,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B1_hour84.jpg"
+        },
+        "B2": {
+          "weight_g": 1079.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour84.jpg"
+        },
+        "B3": {
+          "weight_g": 924.4,
+          "stage": 4.82,
+          "predicted_rsl_days": 1.8,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour84.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 87,
+      "elapsed_days": 3.6,
+      "timestamp": "2026-12-10T08:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 26.02,
+        "pressure_hpa": 1014.2,
+        "gas_res_ohm": 34322.3,
+        "co2_ppm": 530.4
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 996.3,
+          "stage": 6.33,
+          "predicted_rsl_days": 0.5,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour87.jpg"
+        },
+        "B2": {
+          "weight_g": 1066.6,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour87.jpg"
+        },
+        "B3": {
+          "weight_g": 921.6,
+          "stage": 5.63,
+          "predicted_rsl_days": 0.9,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour87.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 90,
+      "elapsed_days": 3.8,
+      "timestamp": "2026-12-10T11:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.32,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 34361.8,
+        "co2_ppm": 583.2
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 990.8,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour90.jpg"
+        },
+        "B2": {
+          "weight_g": 1053.8,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour90.jpg"
+        },
+        "B3": {
+          "weight_g": 918.7,
+          "stage": 6.51,
+          "predicted_rsl_days": 0.3,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour90.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 93,
+      "elapsed_days": 3.9,
+      "timestamp": "2026-12-10T14:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 29.61,
+        "pressure_hpa": 1012.1,
+        "gas_res_ohm": 33894.2,
+        "co2_ppm": 603.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 987.3,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour93.jpg"
+        },
+        "B2": {
+          "weight_g": 1044.1,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour93.jpg"
+        },
+        "B3": {
+          "weight_g": 916.8,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour93.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 96,
+      "elapsed_days": 4.0,
+      "timestamp": "2026-12-10T17:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.62,
+        "pressure_hpa": 1013.2,
+        "gas_res_ohm": 33499.0,
+        "co2_ppm": 573.0
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 986.4,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour96.jpg"
+        },
+        "B2": {
+          "weight_g": 1042.7,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour96.jpg"
+        },
+        "B3": {
+          "weight_g": 916.4,
+          "stage": 6.95,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour96.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 99,
+      "elapsed_days": 4.1,
+      "timestamp": "2026-12-10T20:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.98,
+        "pressure_hpa": 1014.4,
+        "gas_res_ohm": 33332.1,
+        "co2_ppm": 532.6
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 988.7,
+          "stage": 6.88,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour99.jpg"
+        },
+        "B2": {
+          "weight_g": 1048.1,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour99.jpg"
+        },
+        "B3": {
+          "weight_g": 917.6,
+          "stage": 6.18,
+          "predicted_rsl_days": 0.6,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour99.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 102,
+      "elapsed_days": 4.2,
+      "timestamp": "2026-12-10T23:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.5,
+        "pressure_hpa": 1013.3,
+        "gas_res_ohm": 32867.4,
+        "co2_ppm": 500.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 991.0,
+          "stage": 6.26,
+          "predicted_rsl_days": 0.6,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour102.jpg"
+        },
+        "B2": {
+          "weight_g": 1053.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour102.jpg"
+        },
+        "B3": {
+          "weight_g": 918.6,
+          "stage": 5.56,
+          "predicted_rsl_days": 1.1,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour102.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 105,
+      "elapsed_days": 4.4,
+      "timestamp": "2026-12-11T02:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 22.51,
+        "pressure_hpa": 1011.9,
+        "gas_res_ohm": 32509.1,
+        "co2_ppm": 485.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 990.6,
+          "stage": 6.1,
+          "predicted_rsl_days": 0.8,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour105.jpg"
+        },
+        "B2": {
+          "weight_g": 1053.0,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour105.jpg"
+        },
+        "B3": {
+          "weight_g": 918.6,
+          "stage": 5.4,
+          "predicted_rsl_days": 1.4,
+          "urgency_level": "HIGH",
+          "recommendation": "Priority Sale \u2014 Move to prime retail display; schedule 20% discount if unsold by end of business today.",
+          "image_file": "B3_hour105.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 108,
+      "elapsed_days": 4.5,
+      "timestamp": "2026-12-11T05:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 23.47,
+        "pressure_hpa": 1013.0,
+        "gas_res_ohm": 32182.8,
+        "co2_ppm": 500.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 987.4,
+          "stage": 6.49,
+          "predicted_rsl_days": 0.4,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour108.jpg"
+        },
+        "B2": {
+          "weight_g": 1045.1,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour108.jpg"
+        },
+        "B3": {
+          "weight_g": 916.9,
+          "stage": 5.79,
+          "predicted_rsl_days": 1.0,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour108.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 111,
+      "elapsed_days": 4.6,
+      "timestamp": "2026-12-11T08:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 25.77,
+        "pressure_hpa": 1014.4,
+        "gas_res_ohm": 31451.2,
+        "co2_ppm": 537.1
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 981.5,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour111.jpg"
+        },
+        "B2": {
+          "weight_g": 1030.8,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour111.jpg"
+        },
+        "B3": {
+          "weight_g": 913.8,
+          "stage": 6.67,
+          "predicted_rsl_days": 0.2,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour111.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 114,
+      "elapsed_days": 4.8,
+      "timestamp": "2026-12-11T11:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.52,
+        "pressure_hpa": 1013.4,
+        "gas_res_ohm": 31457.2,
+        "co2_ppm": 571.9
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 974.9,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour114.jpg"
+        },
+        "B2": {
+          "weight_g": 1013.7,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour114.jpg"
+        },
+        "B3": {
+          "weight_g": 910.2,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour114.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 117,
+      "elapsed_days": 4.9,
+      "timestamp": "2026-12-11T14:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 29.61,
+        "pressure_hpa": 1011.9,
+        "gas_res_ohm": 31197.5,
+        "co2_ppm": 596.7
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 970.7,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour117.jpg"
+        },
+        "B2": {
+          "weight_g": 1004.0,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour117.jpg"
+        },
+        "B3": {
+          "weight_g": 908.2,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour117.jpg"
+        }
+      }
+    },
+    {
+      "hour_offset": 120,
+      "elapsed_days": 5.0,
+      "timestamp": "2026-12-11T17:53:02.193283+00:00",
+      "ambient": {
+        "temp_c": 28.52,
+        "pressure_hpa": 1013.0,
+        "gas_res_ohm": 30454.6,
+        "co2_ppm": 570.1
+      },
+      "batches": {
+        "B1": {
+          "weight_g": 970.9,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B1_hour120.jpg"
+        },
+        "B2": {
+          "weight_g": 1004.3,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B2_hour120.jpg"
+        },
+        "B3": {
+          "weight_g": 908.2,
+          "stage": 7.0,
+          "predicted_rsl_days": 0.1,
+          "urgency_level": "CRITICAL",
+          "recommendation": "Sell Immediately \u2014 Place at front checkout counter; apply 30%\u201340% clearance discount or divert to puree/processing within 24 hours.",
+          "image_file": "B3_hour120.jpg"
+        }
+      }
+    }
+  ]
+}
