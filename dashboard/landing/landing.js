@@ -5,7 +5,7 @@
  */
 
 import * as THREE from "three";
-import { createBananaScene } from "/shared/banana3d.js?v=20261213c";
+import { createBananaScene } from "/shared/banana3d.js?v=20261213f";
 
 const STAGES = [
   {

@@ -151,7 +151,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Post-Harvest Spoilage Prediction & Sell-First Advisor",
+    title="SellFirst — Post-Harvest Spoilage Prediction & Sell-First Advisor",
     description="Intelligent multi-batch produce monitoring, remaining shelf-life estimation, and Sell-First prioritization.",
     version="1.0.0",
     lifespan=lifespan,
@@ -165,7 +165,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-_NO_CACHE_EXACT_PATHS = {"/", "/app", "/app.html", "/login", "/demo", "/demo/hardware", "/demo/sim"}
+_NO_CACHE_EXACT_PATHS = {"/", "/app", "/app.html", "/login", "/demo", "/demo/hardware", "/demo/sim", "/favicon.ico"}
 _NO_CACHE_PREFIXES = ("/static/", "/shared/", "/assets/", "/landing/")
 
 
@@ -194,6 +194,15 @@ app.mount("/static", StaticFiles(directory=str(DASHBOARD_DIR)), name="static")
 app.mount("/shared", StaticFiles(directory=str(DASHBOARD_DIR / "shared")), name="shared")
 app.mount("/assets", StaticFiles(directory=str(DASHBOARD_DIR / "assets")), name="assets")
 app.mount("/landing", StaticFiles(directory=str(DASHBOARD_DIR / "landing")), name="landing")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    """Serve the vector SellFirst SVG favicon."""
+    favicon_path = DASHBOARD_DIR / "assets" / "favicon.svg"
+    if not favicon_path.exists():
+        raise HTTPException(status_code=404, detail="favicon.svg not found")
+    return FileResponse(favicon_path, media_type="image/svg+xml")
 
 
 @app.get("/", include_in_schema=False)

@@ -182,7 +182,8 @@ def test_section_b_raw_package_replay_isolation_and_alerts(isolated_clients):
     s0 = res_state.json()
     assert s0["initialized"] is True
     assert s0["run_state"]["current_tick_idx"] == 0
-    assert len(s0["batches"]) == 3
+    assert s0["run_state"]["total_ticks"] == 40
+    assert len(s0["batches"]) == 2
     assert s0["batches"][0]["photo_url"].startswith("/api/demo/sim/runs/")
 
     # Serve actual synchronized photo
@@ -254,16 +255,32 @@ def test_section_b_live_smtp_cap_enforced(isolated_clients, monkeypatch):
     )
     assert res_cfg.status_code == 200
 
-    # Scrub through all 40 ticks -> multiple alerts trigger, at most 2 real SMTP dispatches
-    res_end = client.post("/api/demo/sim/scrub", json={"tick_idx": 40})
+    # Scrub through all 40 ticks (0..39) -> multiple alerts trigger, at most 2 real SMTP dispatches
+    res_end = client.post("/api/demo/sim/scrub", json={"tick_idx": 39})
     assert res_end.status_code == 200
     data = res_end.json()
+    assert data["run_state"]["current_tick_idx"] == 39
+    assert data["run_state"]["elapsed_days"] == 5.0
     assert len(data["alerts"]) >= 3
     assert data["run_state"]["live_smtp_sent_count"] == 2
     assert len(sent_calls) == 2
     statuses = [a["delivery_status"] for a in data["alerts"]]
     assert "LIVE_SMTP_SENT" in statuses
     assert "RATE_LIMITED_PREVIEW" in statuses
+
+    # Verify monotonic stage/weight/VOC progression and Sell-First ordering (B1 spoiled ahead of B2)
+    by_id = {b["batch_id"]: b for b in data["batches"]}
+    assert data["batches"][0]["batch_id"] == "B1"
+    assert by_id["B1"]["days_left"] < by_id["B2"]["days_left"]
+    for b_id in ("B1", "B2"):
+        losses = [pt["value"] for pt in by_id[b_id]["history"]["weight_loss"]]
+        assert len(losses) == 40
+        assert all(losses[i] <= losses[i + 1] for i in range(len(losses) - 1))
+    stages_b1 = [p["stage"] for p in by_id["B1"]["history"]["photos"]]
+    stages_b2 = [p["stage"] for p in by_id["B2"]["history"]["photos"]]
+    assert all(stages_b1[i] <= stages_b1[i + 1] for i in range(len(stages_b1) - 1))
+    assert all(stages_b2[i] <= stages_b2[i + 1] for i in range(len(stages_b2) - 1))
+    assert data["ambient"]["air_quality"] == "High"
 
 
 def test_firmware_usb_serial_mode_preserves_uart0():

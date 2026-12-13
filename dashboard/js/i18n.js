@@ -1,12 +1,12 @@
 /**
- * Internationalization (i18n) Dictionary for Sell-First Advisor
+ * Internationalization (i18n) Dictionary for SellFirst
  * Languages: English (en), Hindi (hi), Kannada (kn)
  * Zero hardcoded UI strings in components — all text comes from t(key, vars).
  */
 
 window.I18N = {
   en: {
-    app_name: "Sell-First Advisor",
+    app_name: "SellFirst",
     source_live: "Live",
     btn_export_csv: "Export CSV",
     updated_ago: "Updated {time}",
@@ -107,7 +107,7 @@ window.I18N = {
   },
 
   hi: {
-    app_name: "सेल-फर्स्ट सलाहकार",
+    app_name: "SellFirst · सेलफ़र्स्ट",
     source_live: "लाइव",
     btn_export_csv: "CSV निर्यात",
     updated_ago: "{time} पहले अपडेट किया गया",
@@ -200,7 +200,7 @@ window.I18N = {
   },
 
   kn: {
-    app_name: "ಮೊದಲು ಮಾರಾಟ ಸಲಹೆಗಾರ",
+    app_name: "SellFirst · ಸೆಲ್‌ಫರ್ಸ್ಟ್",
     source_live: "ಲೈವ್",
     btn_export_csv: "CSV ರಫ್ತು",
     updated_ago: "{time} ಹಿಂದೆ ನವೀಕರಿಸಲಾಗಿದೆ",

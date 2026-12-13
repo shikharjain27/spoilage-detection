@@ -139,10 +139,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* --- Typography Classes --- */
 .wordmark {
-  font-family: var(--font-brand);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: -0.035em;
   color: var(--ink);
+}
+
+.wordmark-accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.14em;
+  letter-spacing: -0.01em;
+  color: var(--deep);
+  margin-left: 0.015em;
+  transition: color 0.35s ease;
 }
 
 .mono-label {
@@ -213,8 +226,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 14px 6px 6px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: var(--radius-pill);
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(12px);
@@ -229,24 +243,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: var(--glass-bg-strong);
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  color: var(--ink);
-  flex-shrink: 0;
-}
-
-.brand-mark svg {
-  width: 28px;
-  height: 28px;
-}
-
 .brand-lockup .wordmark {
-  font-size: clamp(16px, 1.35vw, 22px);
+  font-size: clamp(18px, 1.45vw, 22px);
   line-height: 1;
-  letter-spacing: -0.025em;
 }
 
 .nav-center {
@@ -571,19 +570,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     padding: max(12px, env(safe-area-inset-top)) 14px 10px;
   }
   .brand-lockup {
-    padding: 5px 11px 5px 5px;
-    gap: 7px;
-  }
-  .brand-mark {
-    width: 24px;
-    height: 24px;
-  }
-  .brand-mark svg {
-    width: 22px;
-    height: 22px;
+    min-height: 38px;
+    padding: 0 14px;
   }
   .brand-lockup .wordmark {
-    font-size: 15px;
+    font-size: 16px;
   }
   .pillBtn--cta {
     height: 42px;

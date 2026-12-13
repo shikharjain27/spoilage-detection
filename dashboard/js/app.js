@@ -3,8 +3,8 @@
  * Routes: #/ (Home), #/batch/:id, #/batches, #/alerts, #/settings
  */
 
-import { animateHeaderEnter, animateCardsEnter, animateRankReorder } from "/shared/motion.js?v=20261213c";
-import { initAppNavigation, syncActiveNav } from "/shared/layout_shell.js?v=20261213c";
+import { animateHeaderEnter, animateCardsEnter, animateRankReorder } from "/shared/motion.js?v=20261213f";
+import { initAppNavigation, syncActiveNav } from "/shared/layout_shell.js?v=20261213f";
 
 const state = {
   route: "/",

@@ -1,10 +1,29 @@
 /**
- * Centralized Client-Side Layout Shell Helpers — SELL-FIRST
+ * Centralized Client-Side Layout Shell Helpers — SellFirst
  *
- * Provides delegated `[data-nav]` routing for the authenticated `/app` shell so
- * individual view renderers declare navigation targets rather than wiring ad-hoc
- * `navigate()` click handlers per button.
+ * Exports the canonical typographic brand pill definition (`BRAND_NAME`,
+ * `BRAND_WORDMARK_HTML`, `renderBrandPill`) and delegated `[data-nav]` routing
+ * for the authenticated `/app` shell so individual view renderers declare
+ * navigation targets rather than wiring ad-hoc `navigate()` click handlers.
  */
+
+export const BRAND_NAME = "SellFirst";
+export const BRAND_WORDMARK_HTML = 'Sell<em class="wordmark-accent">First</em>';
+
+export function renderBrandPill({
+  href = "/",
+  ariaLabel = `${BRAND_NAME} Home`,
+  extraClasses = "",
+  navRoute = null,
+} = {}) {
+  const cls = `brand-lockup ${extraClasses}`.trim();
+  const navAttr = navRoute ? ` data-nav="${navRoute}"` : "";
+  return `
+    <a href="${href}" class="${cls}"${navAttr} aria-label="${ariaLabel}">
+      <span class="wordmark">${BRAND_WORDMARK_HTML}</span>
+    </a>
+  `.trim();
+}
 
 export function syncActiveNav(currentRoute) {
   document.querySelectorAll(".nav-item[data-route]").forEach((btn) => {

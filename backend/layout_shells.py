@@ -1,4 +1,4 @@
-"""Centralized, context-aware layout shells for SELL-FIRST HTML entry points.
+"""Centralized, context-aware layout shells for SellFirst HTML entry points.
 
 Enforces hard domain isolation at the UI shell level across the three zones:
 1. Public / Landing (`/` and `/login` auth portal)
@@ -12,16 +12,12 @@ from typing import Dict
 from fastapi import HTTPException
 from fastapi.responses import HTMLResponse
 
-ASSET_VERSION = "20261213c"
+ASSET_VERSION = "20261213f"
 PUBLIC_ASSET_VERSION = ASSET_VERSION
 DEMO_ASSET_VERSION = ASSET_VERSION
 APP_ASSET_VERSION = ASSET_VERSION
-
-_BRAND_MARK_SVG = """<svg viewBox="0 0 28 28" fill="none">
-          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
-          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
-          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
-        </svg>"""
+BRAND_NAME = "SellFirst"
+BRAND_WORDMARK_HTML = 'Sell<em class="wordmark-accent">First</em>'
 
 
 def _brand_lockup(
@@ -33,10 +29,7 @@ def _brand_lockup(
     cls = f"brand-lockup {extra_classes}".strip()
     return (
         f'<a href="{href}" class="{cls}" {extra_attrs} aria-label="{aria_label}">\n'
-        f'      <span class="brand-mark" aria-hidden="true">\n'
-        f"        {_BRAND_MARK_SVG}\n"
-        f"      </span>\n"
-        f'      <span class="wordmark">SELL-FIRST</span>\n'
+        f'      <span class="wordmark">{BRAND_WORDMARK_HTML}</span>\n'
         f"    </a>"
     )
 
@@ -44,7 +37,7 @@ def _brand_lockup(
 def render_public_shell(variant: str = "landing") -> str:
     """Render the Zone 1 (Public / Landing or Core Auth Portal) floating header."""
     if variant == "login":
-        brand = _brand_lockup("/", "SELL-FIRST Overview", extra_classes="gauche")
+        brand = _brand_lockup("/", f"{BRAND_NAME} Overview", extra_classes="gauche")
         return f"""<header class="header auth-header-in" id="site-header" data-zone="auth">
     {brand}
 
@@ -64,7 +57,7 @@ def render_public_shell(variant: str = "landing") -> str:
     </div>
   </header>"""
 
-    brand = _brand_lockup("/", "SELL-FIRST Home", extra_classes="gauche", extra_attrs='id="brand-wordmark"')
+    brand = _brand_lockup("/", f"{BRAND_NAME} Home", extra_classes="gauche", extra_attrs='id="brand-wordmark"')
     return f"""<header class="header" id="site-header" data-zone="public">
     {brand}
 
@@ -108,7 +101,7 @@ def render_demo_shell(mode: str) -> str:
     header_cls = "header" if is_hw else "header sim-enter-header"
     brand = _brand_lockup(
         "/",
-        "Exit Demo to SELL-FIRST Home",
+        f"Exit Demo to {BRAND_NAME} Home",
         extra_classes="gauche",
         extra_attrs='title="Exit Demo · Back to Home"',
     )
@@ -171,7 +164,7 @@ def render_app_header() -> str:
     """Render the Zone 3 (Authenticated Core Product) top bar."""
     brand = _brand_lockup(
         "#/",
-        "SELL-FIRST Workspace Home",
+        f"{BRAND_NAME} Workspace Home",
         extra_attrs='data-nav="/"',
     )
     return f"""<header class="dash-header" id="dash-header" data-zone="app">

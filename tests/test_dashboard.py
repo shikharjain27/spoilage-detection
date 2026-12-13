@@ -1,4 +1,4 @@
-"""Unit tests for SELL-FIRST Landing Page (/), Core Dashboard (/app), and Demonstration Suite (/demo/hardware, /demo/sim)."""
+"""Unit tests for SellFirst Landing Page (/), Core Dashboard (/app), and Demonstration Suite (/demo/hardware, /demo/sim)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,13 +12,16 @@ def client():
 
 
 def test_serve_cinematic_landing_page(client):
-    """Verify / serves the cinematic SELL-FIRST landing page with clean suite links and zero Core API calls."""
+    """Verify / serves the cinematic SellFirst landing page with clean suite links and zero Core API calls."""
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     html = response.text
 
-    assert "SELL-FIRST" in html
+    assert 'Sell<em class="wordmark-accent">First</em>' in html
+    assert "<title>SellFirst —" in html
+    assert '/assets/favicon.svg' in html
+    assert "brand-mark" not in html
     assert 'data-zone="public"' in html
     assert "KNOW" in html and "WHAT TO" in html and "SELL FIRST" in html
     assert 'id="intro"' in html
@@ -39,6 +42,10 @@ def test_serve_vendor_dashboard_app(client):
     """Verify /login and /app serve the Core Product portal, /app.html redirects 302 -> /app, and zero demo/public leaks."""
     login_res = client.get("/login")
     assert login_res.status_code == 200
+    assert "<title>SellFirst — Vendor Login</title>" in login_res.text
+    assert 'Sell<em class="wordmark-accent">First</em>' in login_res.text
+    assert '/assets/favicon.svg' in login_res.text
+    assert "brand-mark" not in login_res.text
     assert "CORE PRODUCT" in login_res.text
     assert 'data-zone="auth"' in login_res.text
     assert "/demo/hardware" not in login_res.text
@@ -53,7 +60,10 @@ def test_serve_vendor_dashboard_app(client):
     assert "text/html" in response.headers["content-type"]
     html = response.text
 
-    assert "SELL-FIRST" in html
+    assert "<title>SellFirst — Dashboard</title>" in html
+    assert 'Sell<em class="wordmark-accent">First</em>' in html
+    assert '/assets/favicon.svg' in html
+    assert "brand-mark" not in html
     assert "dashboard-body" in html
     assert 'data-zone="app"' in html
     assert "mockData.js" not in html
@@ -73,6 +83,10 @@ def test_serve_demo_suite_pages_and_redirect(client):
 
     hw_res = client.get("/demo/hardware")
     assert hw_res.status_code == 200
+    assert "<title>SellFirst — Live Hardware Tester</title>" in hw_res.text
+    assert 'Sell<em class="wordmark-accent">First</em>' in hw_res.text
+    assert '/assets/favicon.svg' in hw_res.text
+    assert "brand-mark" not in hw_res.text
     assert 'data-zone="demo"' in hw_res.text
     assert "DEMO · LIVE HARDWARE TESTER" in hw_res.text
     assert "/static/js/demo_hardware.js" in hw_res.text
@@ -82,6 +96,10 @@ def test_serve_demo_suite_pages_and_redirect(client):
 
     sim_res = client.get("/demo/sim")
     assert sim_res.status_code == 200
+    assert "<title>SellFirst — Accelerated Simulation</title>" in sim_res.text
+    assert 'Sell<em class="wordmark-accent">First</em>' in sim_res.text
+    assert '/assets/favicon.svg' in sim_res.text
+    assert "brand-mark" not in sim_res.text
     assert 'data-zone="demo"' in sim_res.text
     assert "DEMO · ACCELERATED SIMULATION" in sim_res.text
     assert "/static/js/demo_sim.js" in sim_res.text
@@ -109,11 +127,17 @@ def test_serve_design_spec_assets(client):
         "/static/js/demo_hardware.js",
         "/static/js/demo_sim.js",
         "/assets/banana_stage_2.svg",
+        "/assets/favicon.svg",
+        "/favicon.ico",
     ]
     for path in assets:
         res = client.get(path)
         assert res.status_code == 200, f"Failed to load {path}"
 
+    shell_js = client.get("/shared/layout_shell.js").text
+    assert 'BRAND_NAME = "SellFirst"' in shell_js
+    assert 'wordmark-accent' in shell_js
+    assert 'brand-mark' not in shell_js
     assert client.get("/static/js/mockData.js").status_code == 404
     assert "MOCK_STORE" not in client.get("/static/js/api.js").text
 
@@ -142,6 +166,8 @@ def test_no_cache_headers_and_cache_busting_params(client):
         "/static/css/demo_suite.css",
         "/static/js/app.js",
         "/assets/banana_stage_2.svg",
+        "/assets/favicon.svg",
+        "/favicon.ico",
     ]
     for path in no_cache_routes:
         res = client.get(path)

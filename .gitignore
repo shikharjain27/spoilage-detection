@@ -58,3 +58,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# PlatformIO Build Artifacts
+.pio/
+**/.pio/

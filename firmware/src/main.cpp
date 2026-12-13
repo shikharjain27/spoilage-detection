@@ -23,7 +23,9 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <ArduinoJson.h>
+#define sensor_t camera_sensor_t
 #include "esp_camera.h"
+#undef sensor_t
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BMP280.h>
 #include "HX711.h"
@@ -57,7 +59,7 @@ const char* SERVER_UPLOAD = "http://192.168.1.100:8000/upload/composite";
 // 10 kOhm (top, AO -> GPIO 15) + 10 kOhm (bottom, GPIO 15 -> GND) => V_ao = 2.0 * V_adc
 const float MQ135_DIVIDER_RATIO = 2.0f;
 const float MQ135_VCC_V         = 5.0f;
-const float MQ135_RL_OHM        = 10000.0f;  // Standard 10 kOhm load resistor (adjust if board uses 1 kOhm)
+const float MQ135_RL_OHM        = 2000.0f;   // Onboard RL SMD resistor marked "202" (2 kOhm)
 const int   MQ135_SAMPLES       = 16;
 
 // AI-Thinker ESP32-CAM Pin Definitions
@@ -85,6 +87,8 @@ PubSubClient mqttClient(espClient);
 #endif
 Adafruit_BMP280 bmp(&Wire);
 bool bmpReady = false;
+bool hx711Tared = false;
+unsigned long lastBmpRetryTime = 0;
 
 HX711 scaleB1;
 #ifndef TRANSPORT_USB_SERIAL
@@ -92,8 +96,8 @@ HX711 scaleB2;
 HX711 scaleB3;
 #endif
 
-// Calibration factors (Counts per gram - calibrated via test weights)
-float CALIBRATION_B1 = 420.0;
+// Calibration factors (Counts per gram - starting estimate for 10 kg cell; calibrate via test weights)
+float CALIBRATION_B1 = 210.0;
 float CALIBRATION_B2 = 420.0;
 float CALIBRATION_B3 = 420.0;
 
@@ -111,6 +115,7 @@ unsigned long lastImageTime = 0;
 // --- Function Declarations ---
 void initCamera();
 void initSensors();
+bool tryInitBmp280(bool verboseScan);
 float readMq135ResistanceOhm();
 void connectWiFi();
 void reconnectMQTT();
@@ -141,12 +146,25 @@ void loop() {
         if (cmd.equalsIgnoreCase("CAPTURE")) {
             captureAndUploadFrame();
         } else if (cmd.equalsIgnoreCase("TARE")) {
-            scaleB1.tare();
-            Serial.println("[HX711] Tare complete.");
+            if (scaleB1.wait_ready_timeout(1000)) {
+                scaleB1.tare();
+                Serial.println("[HX711] Tare complete.");
+            } else {
+                Serial.println("[HX711] Not detected; tare skipped.");
+            }
         }
     }
 
     unsigned long now = millis();
+    if (!bmpReady && (now - lastBmpRetryTime >= 2000)) {
+        lastBmpRetryTime = now;
+        tryInitBmp280(true);
+    }
+    if (!hx711Tared && scaleB1.is_ready()) {
+        scaleB1.tare();
+        hx711Tared = true;
+        Serial.println("[HX711] Load cell B1 detected & auto-tared.");
+    }
     if (now - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
         lastTelemetryTime = now;
         publishAmbientTelemetry();
@@ -188,7 +206,7 @@ void loop() {
 // --- Subsystem Initializations ---
 
 void initCamera() {
-    camera_config_t config;
+    camera_config_t config = {};
     config.ledc_channel = LEDC_CHANNEL_0;
     config.ledc_timer   = LEDC_TIMER_0;
     config.pin_d0       = Y2_GPIO_NUM;
@@ -203,12 +221,14 @@ void initCamera() {
     config.pin_pclk     = PCLK_GPIO_NUM;
     config.pin_vsync    = VSYNC_GPIO_NUM;
     config.pin_href     = HREF_GPIO_NUM;
-    config.pin_sscb_sda = SIOD_GPIO_NUM;
-    config.pin_sscb_scl = SIOC_GPIO_NUM;
+    config.pin_sccb_sda = SIOD_GPIO_NUM;
+    config.pin_sccb_scl = SIOC_GPIO_NUM;
     config.pin_pwdn     = PWDN_GPIO_NUM;
     config.pin_reset    = RESET_GPIO_NUM;
     config.xclk_freq_hz = 20000000;
     config.pixel_format = PIXFORMAT_JPEG;
+    config.grab_mode    = CAMERA_GRAB_WHEN_EMPTY;
+    config.fb_location  = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
 
     // Use SVGA (800x600) or UXGA (1600x1200) depending on PSRAM & transport
 #ifdef TRANSPORT_USB_SERIAL
@@ -235,30 +255,61 @@ void initCamera() {
     }
 }
 
+bool tryInitBmp280(bool verboseScan) {
+    // Support standard BMP280 (0x58) and compatible BME280 (0x60) at 0x76 / 0x77
+    const uint8_t addrs[2] = {0x76, 0x77};
+    const uint8_t ids[2]   = {0x58, 0x60};
+    for (int a = 0; a < 2; a++) {
+        for (int c = 0; c < 2; c++) {
+            if (bmp.begin(addrs[a], ids[c])) {
+                bmpReady = true;
+                bmp.setSampling(
+                    Adafruit_BMP280::MODE_NORMAL,
+                    Adafruit_BMP280::SAMPLING_X2,
+                    Adafruit_BMP280::SAMPLING_X16,
+                    Adafruit_BMP280::FILTER_X16,
+                    Adafruit_BMP280::STANDBY_MS_500
+                );
+                Serial.printf("[BMP280] Found at I2C 0x%02X (chipID=0x%02X).\n", addrs[a], ids[c]);
+                return true;
+            }
+        }
+    }
+
+    bmpReady = false;
+    if (verboseScan) {
+        int sdaLvl = digitalRead(I2C_SDA_PIN);
+        int sclLvl = digitalRead(I2C_SCL_PIN);
+        int found = 0;
+        Serial.printf("[I2C-SCAN] SDA(%d)=%d SCL(%d)=%d | devices:", I2C_SDA_PIN, sdaLvl, I2C_SCL_PIN, sclLvl);
+        for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
+            Wire.beginTransmission(addr);
+            if (Wire.endTransmission() == 0) {
+                found++;
+                Wire.beginTransmission(addr);
+                Wire.write(0xD0);
+                uint8_t chipId = 0;
+                if (Wire.endTransmission(false) == 0 && Wire.requestFrom((uint8_t)addr, (uint8_t)1) == 1) {
+                    chipId = Wire.read();
+                }
+                Serial.printf(" 0x%02X(id=0x%02X)", addr, chipId);
+            }
+        }
+        if (found == 0) {
+            Serial.print(" NONE");
+        }
+        Serial.println();
+    }
+    return false;
+}
+
 void initSensors() {
     // 1. Initialize I2C bus on GPIO 13 (SDA) and GPIO 14 (SCL)
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 
     // 2. Initialize BMP280 (try 0x76 then 0x77)
-    if (bmp.begin(0x76)) {
-        bmpReady = true;
-        Serial.println("[BMP280] Found at I2C 0x76.");
-    } else if (bmp.begin(0x77)) {
-        bmpReady = true;
-        Serial.println("[BMP280] Found at I2C 0x77.");
-    } else {
-        bmpReady = false;
+    if (!tryInitBmp280(true)) {
         Serial.println("[BMP280] Could not find BMP280 sensor at 0x76 or 0x77! Check SDA(13)/SCL(14)/CSB(3.3V).");
-    }
-
-    if (bmpReady) {
-        bmp.setSampling(
-            Adafruit_BMP280::MODE_NORMAL,
-            Adafruit_BMP280::SAMPLING_X2,
-            Adafruit_BMP280::SAMPLING_X16,
-            Adafruit_BMP280::FILTER_X16,
-            Adafruit_BMP280::STANDBY_MS_500
-        );
     }
 
     // 3. Initialize MQ-135 Analog ADC (GPIO 15 via 10k+10k divider)
@@ -268,14 +319,20 @@ void initSensors() {
     Serial.printf("[MQ135] ADC GPIO %d initialized (boot divider read: %u mV, Rs=%.0f Ohm).\n",
                   MQ135_ADC_PIN, bootMv, readMq135ResistanceOhm());
 
-    // 4. Initialize Load Cell(s)
+    // 4. Initialize Load Cell(s) without blocking boot if disconnected
     scaleB1.begin(HX711_DOUT_B1, HX711_SHARED_SCK);
     scaleB1.set_scale(CALIBRATION_B1);
-    scaleB1.tare();
 
 #ifdef TRANSPORT_USB_SERIAL
-    Serial.println("[HX711] Single-batch load cell B1 initialized (GPIO 1/3 free for USB Serial).");
+    if (scaleB1.wait_ready_timeout(1000)) {
+        scaleB1.tare();
+        hx711Tared = true;
+        Serial.println("[HX711] Single-batch load cell B1 initialized & tared.");
+    } else {
+        Serial.println("[HX711] Load cell B1 not detected at boot (will auto-tare once connected).");
+    }
 #else
+    scaleB1.tare();
     scaleB2.begin(HX711_DOUT_B2, HX711_SHARED_SCK);
     scaleB2.set_scale(CALIBRATION_B2);
     scaleB2.tare();
@@ -344,7 +401,14 @@ void reconnectMQTT() {
 
 void publishAmbientTelemetry() {
     if (!bmpReady) {
+#ifdef TRANSPORT_USB_SERIAL
+        float gasResOhm = readMq135ResistanceOhm();
+        float weight = scaleB1.is_ready() ? scaleB1.get_units(5) : 0.0;
+        Serial.printf("[BMP280] Sensor not initialized; skipping JSON telemetry. (MQ135 Rs=%.0f Ohm, HX711=%.1f g)\n",
+                      gasResOhm, weight);
+#else
         Serial.println("[BMP280] Sensor not initialized; skipping telemetry packet.");
+#endif
         return;
     }
 

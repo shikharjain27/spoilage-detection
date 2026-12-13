@@ -182,7 +182,7 @@ def serve_sim_run_image(run_id: str, filename: str):
         path = resolve_run_image_path(run_id, filename)
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc))
-    return FileResponse(path)
+    return FileResponse(path, headers={"Cache-Control": "no-store, max-age=0"})
 
 
 @router.websocket("/ws/demo/sim")

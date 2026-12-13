@@ -691,19 +691,11 @@ body.dashboard-body {
     gap: 8px;
   }
   .dash-header-row .brand-lockup {
-    padding: 5px 10px 5px 5px;
-    gap: 7px;
-  }
-  .dash-header-row .brand-mark {
-    width: 24px;
-    height: 24px;
-  }
-  .dash-header-row .brand-mark svg {
-    width: 22px;
-    height: 22px;
+    min-height: 38px;
+    padding: 0 13px;
   }
   .dash-wordmark {
-    font-size: 15px;
+    font-size: 16px;
   }
   .dash-actions {
     width: 100%;

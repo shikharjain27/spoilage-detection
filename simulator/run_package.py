@@ -1,6 +1,6 @@
 """Swappable Raw Run Package & Tick-by-Tick Replay Engine for Section B.
 
-Packages multi-day raw sensor logs + real held-out Chuquimarca banana photos into
+Packages multi-day raw sensor logs + time-series banana ripening frames into
 `data/runs/<run_id>/manifest.json` (containing raw inputs only, zero pre-computed
 predictions) and executes each replay tick through the live Vision, Fusion,
 Ranking, and Simulated-Clock Alert pipeline inside `data/sim_replay.db`.
@@ -8,6 +8,7 @@ Ranking, and Simulated-Clock Alert pipeline inside `data/sim_replay.db`.
 
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -15,9 +16,7 @@ import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any, Dict, List, Optional
-import zlib
 
-from PIL import Image
 from sqlalchemy.orm import Session
 
 from backend import fusion, notifier
@@ -34,14 +33,10 @@ from backend.sim_database import (
     reset_sim_tables,
 )
 from simulator.image_replay import (
-    DATASET_BASE,
-    SPLIT_MANIFEST_PATH,
     apply_temporal_smoothing,
     classify_replayed_frame,
     generate_synthetic_banana_frame,
 )
-from simulator.sensor_sim import AmbientSensorSimulator
-from simulator.weight_sim import MultiBatchWeightSimulator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = REPO_ROOT / "data" / "runs"
@@ -58,59 +53,13 @@ def validate_run_id(run_id: str) -> str:
     return run_id
 
 
-def _load_held_out_pool() -> Dict[str, List[Path]]:
-    """Load real Chuquimarca held-out test images grouped by class (zero train leakage)."""
-    pool: Dict[str, List[Path]] = {
-        "Class A": [],
-        "Class B": [],
-        "Class C": [],
-        "Class D": [],
-    }
-    if not SPLIT_MANIFEST_PATH.exists() or not DATASET_BASE.exists():
-        return pool
-    try:
-        manifest = json.loads(SPLIT_MANIFEST_PATH.read_text(encoding="utf-8"))
-        for rel in manifest.get("held_out_test_rel_paths", []):
-            full = DATASET_BASE / rel
-            if full.exists():
-                cls_name = Path(rel).parent.name
-                if cls_name in pool:
-                    pool[cls_name].append(full)
-        for cls_name in pool:
-            pool[cls_name].sort()
-    except Exception:
-        pass
-    return pool
-
-
-def _pick_held_out_frame(
-    pool: Dict[str, List[Path]],
-    batch_id: str,
-    tick_idx: int,
-    target_stage: float,
-) -> Optional[Path]:
-    if target_stage < 2.2:
-        cls_name = "Class A"
-    elif target_stage < 3.8:
-        cls_name = "Class B"
-    elif target_stage < 5.6:
-        cls_name = "Class C"
-    else:
-        cls_name = "Class D"
-
-    candidates = pool.get(cls_name, [])
-    if not candidates:
-        return None
-    seed_offset = zlib.crc32(batch_id.encode("utf-8")) % len(candidates)
-    return candidates[(seed_offset + tick_idx) % len(candidates)]
-
-
 def generate_default_run_package(
     run_id: str = DEFAULT_RUN_ID,
     days: int = 5,
     step_hours: int = 3,
+    total_ticks: int = 40,
 ) -> Path:
-    """Create a self-contained raw run package (`manifest.json` + real JPEGs) with zero precomputed predictions."""
+    """Create a 2-batch, 40-tick raw run package (`manifest.json` + synchronized frames)."""
     validate_run_id(run_id)
     run_dir = RUNS_DIR / run_id
     images_dir = run_dir / "images"
@@ -118,71 +67,84 @@ def generate_default_run_package(
     manifest_path = run_dir / "manifest.json"
 
     start_time = datetime(2026, 11, 12, 6, 0, tzinfo=timezone.utc)
-    sensor_sim = AmbientSensorSimulator(start_time=start_time, time_multiplier=1.0)
-    weight_sim = MultiBatchWeightSimulator(start_time=start_time)
-    held_out_pool = _load_held_out_pool()
+    tick_count = max(2, int(total_ticks))
 
     batch_specs = {
-        "B1": {"name": "Robusta Crate (Normal)", "initial_weight_g": 1050.0, "init_stage": 2.0},
-        "B2": {"name": "Cavendish Crate (High Loss)", "initial_weight_g": 1200.0, "init_stage": 3.8},
-        "B3": {"name": "Grand Naine (Firm Green)", "initial_weight_g": 950.0, "init_stage": 1.4},
+        "B1": {
+            "name": "Cavendish Crate (High Loss — Fast Spoiling)",
+            "initial_weight_g": 1200.0,
+            "daily_loss_pct": 2.5,
+            "init_stage": 2.5,
+        },
+        "B2": {
+            "name": "Grand Naine Crate (Fresh → Overripe)",
+            "initial_weight_g": 1050.0,
+            "daily_loss_pct": 1.0,
+            "init_stage": 1.6,
+        },
+    }
+    prev_weights: Dict[str, float] = {
+        b_id: float(spec["initial_weight_g"]) for b_id, spec in batch_specs.items()
     }
 
     checkpoints: List[Dict[str, Any]] = []
-    total_hours = days * 24
 
-    for tick_idx, hour_idx in enumerate(range(0, total_hours + 1, step_hours)):
-        sim_time = start_time + timedelta(hours=hour_idx)
-        elapsed_days = round(hour_idx / 24.0, 2)
+    for tick_idx in range(tick_count):
+        progress = tick_idx / float(tick_count - 1)
+        hour_offset = round(progress * days * 24.0, 2)
+        sim_time = start_time + timedelta(hours=hour_offset)
+        elapsed_days = round(progress * days, 2)
 
-        sensor_sim.simulated_time = sim_time
-        ambient = sensor_sim.step(real_dt_seconds=0)
-        weights = weight_sim.step(sim_time, temp_c=ambient.temp_c)
-        weight_map = {w.batch_id: w.weight_g for w in weights}
+        hour_of_day = sim_time.hour + (sim_time.minute / 60.0)
+        diurnal_phase = (hour_of_day - 9.0) * (math.pi / 12.0)
+
+        # Controlled storage room temperature (24.8°C -> 26.4°C) and monotonic VOC drop
+        temp_c = round(24.8 + 1.6 * progress + 0.3 * math.sin(diurnal_phase), 2)
+        pressure_hpa = round(1013.2 - 0.8 * math.sin(diurnal_phase), 1)
+        gas_res_ohm = round(45000.0 - 17000.0 * (progress ** 1.15), 1)
 
         batch_inputs: Dict[str, Any] = {}
         for b_id, spec in batch_specs.items():
-            # Expected biological progression solely for picking the corresponding chronological photo
-            decay_mult = 2.0 ** ((ambient.temp_c - 20.0) / 10.0)
-            approx_stage = min(7.0, spec["init_stage"] + 0.72 * decay_mult * elapsed_days)
+            temp_factor = 1.0 + 0.03 * max(0.0, temp_c - 20.0)
+            loss_pct = min(25.0, spec["daily_loss_pct"] * temp_factor * elapsed_days)
+            raw_weight = spec["initial_weight_g"] * (1.0 - loss_pct / 100.0)
+            weight_g = round(min(prev_weights[b_id], max(50.0, raw_weight)), 1)
+            prev_weights[b_id] = weight_g
 
             img_filename = f"{b_id}_tick_{tick_idx:03d}.jpg"
             dest_img = images_dir / img_filename
             if not dest_img.exists():
-                src_frame = _pick_held_out_frame(held_out_pool, b_id, tick_idx, approx_stage)
-                if src_frame is not None and src_frame.exists():
-                    with Image.open(src_frame) as im:
-                        im.convert("RGB").save(dest_img, "JPEG", quality=88)
-                else:
-                    synth = generate_synthetic_banana_frame(
-                        stage=approx_stage,
-                        batch_id=b_id,
-                        day=int(elapsed_days),
-                    )
-                    synth.save(dest_img, "JPEG", quality=88)
+                decay_mult = 2.0 ** ((temp_c - 20.0) / 10.0)
+                approx_stage = min(7.0, spec["init_stage"] + 0.72 * decay_mult * elapsed_days)
+                synth = generate_synthetic_banana_frame(
+                    stage=approx_stage,
+                    batch_id=b_id,
+                    day=int(elapsed_days),
+                )
+                synth.save(dest_img, "JPEG", quality=88)
 
             batch_inputs[b_id] = {
-                "weight_g": round(float(weight_map.get(b_id, spec["initial_weight_g"])), 1),
+                "weight_g": weight_g,
                 "image_file": img_filename,
             }
 
         checkpoints.append({
             "tick_idx": tick_idx,
-            "hour_offset": hour_idx,
+            "hour_offset": hour_offset,
             "elapsed_days": elapsed_days,
             "timestamp": sim_time.isoformat(),
             "ambient": {
-                "temp_c": round(float(ambient.temp_c), 2),
-                "pressure_hpa": round(float(ambient.pressure_hpa), 1) if ambient.pressure_hpa is not None else 1013.2,
-                "gas_res_ohm": round(float(ambient.gas_res_ohm), 1),
+                "temp_c": temp_c,
+                "pressure_hpa": pressure_hpa,
+                "gas_res_ohm": gas_res_ohm,
             },
             "batches": batch_inputs,
         })
 
     manifest = {
         "run_id": run_id,
-        "title": "5-Day Multi-Batch Cavendish & Robusta Replay",
-        "description": "Raw multi-batch sensor logs paired with held-out Chuquimarca banana ripening photos.",
+        "title": "5-Day Multi-Batch Time-Lapse Replay (Cavendish & Grand Naine)",
+        "description": "40-tick fixed-camera banana ripening time-lapse across 2 batches synchronized with monotonic telemetry.",
         "duration_days": days,
         "step_hours": step_hours,
         "total_ticks": len(checkpoints),
@@ -497,7 +459,7 @@ def step_sim_tick(
         img_path = resolve_run_image_path(state.run_id, img_file)
         classification = classify_replayed_frame(img_path, classifier)
         raw_stage = float(classification["ripeness_stage"])
-        smoothed_stage = apply_temporal_smoothing(raw_stage, prev_smoothed)
+        smoothed_stage = apply_temporal_smoothing(raw_stage, prev_smoothed, tolerance=0.0)
 
         db.add(
             SimVisionAssessment(
@@ -695,8 +657,17 @@ def get_sim_snapshot(db: Session) -> Dict[str, Any]:
             else None
         )
         stage_num = latest_v.ripeness_stage if latest_v else None
+
+        def _versioned_photo_url(rel_path: str) -> str:
+            base_url = f"/api/demo/sim/runs/{state.run_id}/images/{rel_path}"
+            try:
+                mtime = int(resolve_run_image_path(state.run_id, rel_path).stat().st_mtime)
+                return f"{base_url}?v={mtime}"
+            except Exception:
+                return base_url
+
         photo_url = (
-            f"/api/demo/sim/runs/{state.run_id}/images/{latest_v.image_rel_path}"
+            _versioned_photo_url(latest_v.image_rel_path)
             if latest_v
             else "/static/assets/banana_stage_1.svg"
         )
@@ -727,7 +698,7 @@ def get_sim_snapshot(db: Session) -> Dict[str, Any]:
                         "tick": v.tick_idx,
                         "stage": round(v.ripeness_stage, 1),
                         "stage_word": _stage_to_plain_word(v.ripeness_stage),
-                        "photo_url": f"/api/demo/sim/runs/{state.run_id}/images/{v.image_rel_path}",
+                        "photo_url": _versioned_photo_url(v.image_rel_path),
                     }
                     for v in vision_rows[-8:]
                 ],

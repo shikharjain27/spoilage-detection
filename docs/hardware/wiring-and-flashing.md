@@ -1,13 +1,14 @@
 # ESP32-CAM Wiring, Flashing & Debugging Guide (`BMP280 + MQ-135 + HX711`)
 
 This guide covers assembling, wiring, flashing, calibrating, and debugging the **finalized single-node USB Serial hardware rig** (`esp32cam_usb_serial`):
+*(For the exact verified bench inventory, pinouts, resistor markings, and wire-count notes, see [hardware-profile.md](hardware-profile.md).)*
 - `1× AI-Thinker ESP32-CAM` (with OV2640 camera)
-- `1× ESP32-CAM-MB` USB-to-Serial programmer base (CH340)
-- `1× BMP280` temperature & barometric pressure breakout (`I2C`, 3.3V) *(Note: "BMP230" is a typo for Bosch `BMP280`)*
-- `1× MQ-135` air-quality / VOC gas sensor module (`5V` heater, analog `AO` via `10 kΩ + 10 kΩ` divider)
-- `1× 5 kg Load Cell (YZC-131) + HX711` 24-bit ADC module
-- **Resistors on hand:** `10 kΩ` (for voltage divider) and `4.7 kΩ` (optional I2C pull-ups)
-- **Jumper wires on hand:** `M-M`, `M-F`, `F-F` DuPont wires
+- `1× ESP32-CAM-MB` USB-to-Serial programmer base (CH340, Micro-USB)
+- `1× BMP280` 6-pin temperature & barometric pressure breakout (`I2C`, **3.3V only**, `CSB→3.3V`, `SDO→GND`) *(Note: "BMP230" is a typo for Bosch `BMP280`)*
+- `1× MQ-135` air-quality / VOC gas sensor module (`5V` heater, onboard `RL = 2 kΩ` / `202`, analog `AO` via `10 kΩ + 10 kΩ` divider)
+- `1× 10 kg Load Cell + HX711` 24-bit ADC module (`4` wires: Red/Black/White/Green)
+- **Resistors on hand:** `4× 10 kΩ` (2 used for voltage divider) and `3× 4.7 kΩ` (optional I2C pull-ups)
+- **Breadboard & Jumpers:** `830-pin` breadboard; `Many M-M`, `4× M-F`, `4× F-F` DuPont wires
 
 > **CRITICAL RULE:** Keep the **microSD card slot on the ESP32-CAM EMPTY**. `GPIO 12, 13, 14, 15` are shared with the microSD interface, so leaving the slot empty keeps all sensor pins free.
 
