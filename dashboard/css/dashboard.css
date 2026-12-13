@@ -129,6 +129,10 @@ body.dashboard-body {
   font-weight: 500;
 }
 
+.dash-export-link {
+  text-decoration: none;
+}
+
 .meta-strip {
   max-width: 1400px;
   margin: 8px auto 0;

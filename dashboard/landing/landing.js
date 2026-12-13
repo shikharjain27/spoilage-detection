@@ -5,7 +5,7 @@
  */
 
 import * as THREE from "three";
-import { createBananaScene } from "/shared/banana3d.js";
+import { createBananaScene } from "/shared/banana3d.js?v=20261213c";
 
 const STAGES = [
   {
@@ -358,7 +358,6 @@ function armAutoplay() {
 
 document.querySelector(".heroNext").addEventListener("click", () => updateStage(+1));
 document.querySelector(".heroPrev").addEventListener("click", () => updateStage(-1));
-document.getElementById("nav-cycle-stage")?.addEventListener("click", () => updateStage(+1));
 document.querySelectorAll(".stage-dot").forEach((dot) => {
   dot.addEventListener("click", () => {
     const target = Number(dot.dataset.stageTarget);
@@ -375,27 +374,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearTimeout(autoplayTimer);
   else armAutoplay();
 });
-
-// Non-blocking optional live ambient hydration from FastAPI backend
-(async function hydrateRoomTelemetry() {
-  const roomEl = document.getElementById("telemetry-room-text");
-  if (!roomEl) return;
-  try {
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 1400);
-    const res = await fetch("/api/ambient", { signal: controller.signal });
-    clearTimeout(tid);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (typeof data.temp_c === "number") {
-      const air = (data.air_quality || "Normal").toUpperCase();
-      const press = typeof data.pressure_hpa === "number" ? `${Math.round(data.pressure_hpa)} hPa · ` : "";
-      roomEl.textContent = `ROOM ${data.temp_c.toFixed(1)}°C · ${press}AIR ${air}`;
-    }
-  } catch (_) {
-    // Graceful fallback stays rendered
-  }
-})();
 
 // Mouse follow (desktop non-touch)
 if (!isTouch && !prefersReducedMotion) {

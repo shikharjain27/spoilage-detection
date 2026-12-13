@@ -294,6 +294,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   gap: 8px;
 }
 
+.nav-mobile-group {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
 .nav-mobile-demo {
   display: none;
 }
@@ -548,12 +554,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .header {
     grid-template-columns: auto 1fr;
   }
+  .nav-mobile-group {
+    display: inline-flex;
+  }
   .nav-mobile-demo {
     display: inline-flex;
     height: 44px;
     min-height: 44px;
-    padding: 0 16px;
-    font-size: 13.5px;
+    padding: 0 14px;
+    font-size: 13px;
   }
 }
 
@@ -588,10 +597,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     height: 28px;
   }
   .nav-mobile-demo {
-    height: 42px;
-    min-height: 42px;
-    padding: 0 13px;
-    font-size: 13px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 11px;
+    font-size: 12px;
   }
   .btnRond {
     width: 44px;

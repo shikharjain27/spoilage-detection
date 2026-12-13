@@ -177,6 +177,17 @@ body.demo-body {
   flex-wrap: wrap;
 }
 
+.demo-exit-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.demo-exit-link:hover {
+  color: var(--ink);
+}
+
 /* Status & Link Pills */
 .link-pill {
   display: inline-flex;
@@ -695,6 +706,12 @@ body.demo-body {
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--ink);
+}
+
+.batch-row-spark {
+  color: rgba(30, 42, 58, 0.34);
+  display: inline-flex;
+  align-items: center;
 }
 
 .row-bar {
@@ -1677,5 +1694,134 @@ body.demo-body {
   .smtp-strip input[type="email"] {
     width: 100%;
     min-width: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   Section B Landing-Matched Depth, Editorial Type & Motion (/demo/sim)
+   ========================================================================== */
+
+.guide-lines {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: var(--gut);
+  right: var(--gut);
+  border-left: 1px solid rgba(30, 42, 58, 0.05);
+  border-right: 1px solid rgba(30, 42, 58, 0.05);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sim-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sim-ghost-word {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: clamp(92px, 18vw, 260px);
+  line-height: 0.85;
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--deep);
+  opacity: 0.065;
+  user-select: none;
+  transition: color 0.45s var(--ease-quint);
+}
+
+.sim-glow {
+  position: absolute;
+  left: 42%;
+  top: 38%;
+  width: clamp(340px, 50vw, 720px);
+  height: clamp(340px, 50vw, 720px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0) 68%);
+}
+
+/* Tactile Ombre Play Button inside Playback Bar */
+.btn-play-ombre .btnOmbre__face {
+  min-height: 38px;
+  line-height: 1.9;
+  padding: 0 20px;
+  font-size: 13.5px;
+}
+
+/* Editorial Hero Verdict Card */
+.sim-hero-card {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.sim-eyebrow {
+  margin-bottom: 0;
+  padding: 5px 11px;
+}
+
+.sim-hero-batch-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.sim-verdict-days {
+  font-weight: 300;
+  font-size: clamp(36px, 3.6vw, 52px);
+  letter-spacing: -0.04em;
+  margin: 4px 0 4px;
+}
+
+.sim-hero-editorial {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.sim-hero-editorial em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.15em;
+  color: var(--deep);
+}
+
+.sim-directive-pill {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-82);
+  background: var(--cream);
+  border: 1px solid rgba(30, 42, 58, 0.08);
+  border-radius: 12px;
+  padding: 7px 11px;
+  line-height: 1.4;
+}
+
+@media (max-width: 680px) {
+  .guide-lines {
+    display: none;
+  }
+  .sim-ghost-word {
+    top: 26%;
+    font-size: clamp(68px, 22vw, 130px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-ghost-word,
+  .batch-row,
+  .row-bar,
+  body.demo-body {
+    transition: none !important;
   }
 }

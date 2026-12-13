@@ -1,9 +1,10 @@
 /**
- * Calm Vendor Dashboard Controller (/app.html)
- * Routes: #/ (Home), #/batch/:id, #/batches, #/alerts, #/sim (Simulation Lab - Demo Mode)
+ * Calm Vendor Dashboard Controller (/app)
+ * Routes: #/ (Home), #/batch/:id, #/batches, #/alerts, #/settings
  */
 
-import { animateHeaderEnter, animateCardsEnter, animateRankReorder } from "/shared/motion.js";
+import { animateHeaderEnter, animateCardsEnter, animateRankReorder } from "/shared/motion.js?v=20261213c";
+import { initAppNavigation, syncActiveNav } from "/shared/layout_shell.js?v=20261213c";
 
 const state = {
   route: "/",
@@ -14,7 +15,7 @@ const state = {
   editingBatchId: null,
   selectedPhotoIdx: -1,
   soundEnabled: localStorage.getItem("sellfirst_sound") !== "false",
-  meta: { mode: "recorded", last_updated: new Date().toISOString() },
+  meta: { mode: "live", last_updated: null },
   ranking: [],
   soldBatches: [],
   ambient: { temp_c: 27, pressure_hpa: 1013.2, air_quality: "Normal" },
@@ -127,10 +128,7 @@ function updateGlobalChrome() {
     btn.classList.toggle("active", btn.getAttribute("data-lang") === window.currentLang);
   });
 
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    const r = btn.getAttribute("data-route");
-    btn.classList.toggle("active", state.route === r || (state.route === "/batch" && r === "/"));
-  });
+  syncActiveNav(state.route);
 
   const badge = document.getElementById("source-badge");
   const biz = state.vendor && state.vendor.business_name ? ` · ${state.vendor.business_name}` : "";
@@ -239,7 +237,7 @@ function renderHeroCardHTML(top) {
         </div>
       </div>
       <div class="btn-row">
-        <button type="button" class="btnOmbre" id="hero-view-btn" data-id="${top.batch_id}">
+        <button type="button" class="btnOmbre" id="hero-view-btn" data-id="${top.batch_id}" data-nav="/batch/${top.batch_id}">
           <span class="btnOmbre__face">${window.t("btn_view_batch")}</span>
         </button>
         <button type="button" class="pillBtn" id="hero-sold-btn" data-id="${top.batch_id}">
@@ -258,10 +256,10 @@ function renderHome() {
         <h1 class="section-title" style="margin-top:6px;">${window.t("empty_batches")}</h1>
         <p style="color:var(--muted);margin-bottom:14px;">Register your first crate or pair your ESP32-CAM storage node using your vendor device token.</p>
         <div class="btn-row">
-          <button type="button" class="btnOmbre" id="home-add-empty">
+          <button type="button" class="btnOmbre" id="home-add-empty" data-nav="/batches" data-action="open-add-batch">
             <span class="btnOmbre__face">${window.t("btn_add_batch")}</span>
           </button>
-          <button type="button" class="pillBtn" id="home-open-settings">Hardware &amp; Alert Settings</button>
+          <button type="button" class="pillBtn" id="home-open-settings" data-nav="/settings">Hardware &amp; Alert Settings</button>
         </div>
       </section>
     `;
@@ -273,7 +271,7 @@ function renderHome() {
     ? latestTwoAlerts
         .map(
           (a) => `
-        <button type="button" class="alert-item" data-alert-batch="${a.batch_id}">
+        <button type="button" class="alert-item" data-alert-batch="${a.batch_id}" data-nav="/batch/${a.batch_id}">
           <span class="alert-icon ${a.type === "sell_today" ? "alert-icon--urgent" : "alert-icon--warn"}" aria-hidden="true">
             ${
               a.type === "sell_today"
@@ -335,8 +333,8 @@ function renderHome() {
           <h2 class="section-title">${window.t("latest_alerts_title")}</h2>
           ${alertsHtml}
           <div class="btn-row">
-            <button type="button" class="pillBtn" id="home-see-alerts">${window.t("btn_see_all_alerts")}</button>
-            <button type="button" class="pillBtn" id="home-add-batch">${window.t("btn_add_batch")}</button>
+            <button type="button" class="pillBtn" id="home-see-alerts" data-nav="/alerts">${window.t("btn_see_all_alerts")}</button>
+            <button type="button" class="pillBtn" id="home-add-batch" data-nav="/batches" data-action="open-add-batch">${window.t("btn_add_batch")}</button>
           </div>
         </section>
       </div>
@@ -367,7 +365,7 @@ function renderBatchDetail(detail, prefix, isInlinePreview = false) {
 
   return `
     <section class="dash-card">
-      ${!isInlinePreview ? `<button type="button" class="pillBtn" id="${prefix}btn-back" style="margin-bottom:12px;">${window.t("btn_back")}</button>` : ""}
+      ${!isInlinePreview ? `<button type="button" class="pillBtn" id="${prefix}btn-back" data-nav="/" style="margin-bottom:12px;">${window.t("btn_back")}</button>` : ""}
       ${detail.sensor_fault ? `<div class="stale-warning" style="margin-bottom:10px;">⚠ ${window.t("sensor_fault_msg")}</div>` : ""}
 
       <img src="${activePhoto}" alt="${detail.name}" class="photo-hero">
@@ -389,7 +387,7 @@ function renderBatchDetail(detail, prefix, isInlinePreview = false) {
         <button type="button" class="btnOmbre" id="${prefix}btn-mark-sold" data-id="${detail.batch_id}">
           <span class="btnOmbre__face">${window.t("btn_mark_sold")}</span>
         </button>
-        <button type="button" class="pillBtn" id="${prefix}btn-edit-batch" data-id="${detail.batch_id}">
+        <button type="button" class="pillBtn" id="${prefix}btn-edit-batch" data-id="${detail.batch_id}" data-nav="/batches" data-action="edit-batch">
           ${window.t("btn_edit_batch")}
         </button>
       </div>
@@ -562,7 +560,7 @@ function renderAlertsPage() {
             const b = state.ranking.find((x) => x.batch_id === a.batch_id);
             const photo = b ? b.photo_url : "/static/assets/banana_stage_4.svg";
             return `
-            <button type="button" class="alert-item" data-alert-batch="${a.batch_id}">
+            <button type="button" class="alert-item" data-alert-batch="${a.batch_id}" data-nav="/batch/${a.batch_id}">
               <span class="alert-icon ${a.type === "sell_today" ? "alert-icon--urgent" : "alert-icon--warn"}" aria-hidden="true">
                 ${
                   a.type === "sell_today"
@@ -709,9 +707,6 @@ function bindHomeEvents() {
     });
   });
 
-  const viewBtn = document.getElementById("hero-view-btn");
-  if (viewBtn) viewBtn.addEventListener("click", () => navigate(`/batch/${viewBtn.getAttribute("data-id")}`));
-
   const soldBtn = document.getElementById("hero-sold-btn");
   if (soldBtn) {
     soldBtn.addEventListener("click", async () => {
@@ -721,47 +716,16 @@ function bindHomeEvents() {
     });
   }
 
-  const seeAlerts = document.getElementById("home-see-alerts");
-  if (seeAlerts) seeAlerts.addEventListener("click", () => navigate("/alerts"));
-
-  const addBtn = document.getElementById("home-add-batch") || document.getElementById("home-add-empty");
-  if (addBtn) {
-    addBtn.addEventListener("click", () => {
-      state.showBatchForm = true;
-      state.editingBatchId = null;
-      navigate("/batches");
-    });
-  }
-
-  const openSettings = document.getElementById("home-open-settings");
-  if (openSettings) openSettings.addEventListener("click", () => navigate("/settings"));
-
-  document.querySelectorAll("[data-alert-batch]").forEach((el) => {
-    el.addEventListener("click", () => navigate(`/batch/${el.getAttribute("data-alert-batch")}`));
-  });
-
   if (window.innerWidth >= 1024) bindDetailEvents("detail-preview-");
 }
 
 function bindDetailEvents(prefix) {
-  const backBtn = document.getElementById(`${prefix}btn-back`);
-  if (backBtn) backBtn.addEventListener("click", () => navigate("/"));
-
   const soldBtn = document.getElementById(`${prefix}btn-mark-sold`);
   if (soldBtn) {
     soldBtn.addEventListener("click", async () => {
       await window.API.markSold(soldBtn.getAttribute("data-id"));
       state.selectedBatchId = null;
       navigate("/");
-    });
-  }
-
-  const editBtn = document.getElementById(`${prefix}btn-edit-batch`);
-  if (editBtn) {
-    editBtn.addEventListener("click", () => {
-      state.editingBatchId = editBtn.getAttribute("data-id");
-      state.showBatchForm = true;
-      navigate("/batches");
     });
   }
 
@@ -851,10 +815,6 @@ function bindAlertsEvents() {
       renderView(true);
     });
   });
-
-  document.querySelectorAll("[data-alert-batch]").forEach((el) => {
-    el.addEventListener("click", () => navigate(`/batch/${el.getAttribute("data-alert-batch")}`));
-  });
 }
 
 function bindSettingsEvents() {
@@ -929,11 +889,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.addEventListener("click", () => navigate(btn.getAttribute("data-route")));
+  initAppNavigation({
+    onNavigate: navigate,
+    onBeforeNavigate: (trigger) => {
+      const action = trigger.getAttribute("data-action");
+      if (action === "open-add-batch") {
+        state.showBatchForm = true;
+        state.editingBatchId = null;
+      } else if (action === "edit-batch") {
+        state.editingBatchId = trigger.getAttribute("data-id");
+        state.showBatchForm = true;
+      }
+    },
   });
 
-  document.getElementById("btn-bell").addEventListener("click", () => navigate("/alerts"));
   const logoutBtn = document.getElementById("btn-logout");
   if (logoutBtn) logoutBtn.addEventListener("click", () => window.API.logout());
 

@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="/shared/theme.css?v=20261205c">
-  <link rel="stylesheet" href="/static/css/demo_suite.css?v=20261205c">
+  <link rel="stylesheet" href="/shared/theme.css?v=@DEMO_ASSET_VERSION">
+  <link rel="stylesheet" href="/static/css/demo_suite.css?v=@DEMO_ASSET_VERSION">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="demo-body" data-stage="0">
@@ -18,53 +18,8 @@
   <div class="grain-overlay" aria-hidden="true"></div>
   <div class="header-scrim" aria-hidden="true"></div>
 
-  <!-- Floating Pill Header (2 Demo Modes Only in center switcher) -->
-  <header class="header" id="site-header">
-    <a href="/" class="gauche brand-lockup" aria-label="SELL-FIRST Home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 28 28" fill="none">
-          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
-          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
-          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
-        </svg>
-      </span>
-      <span class="wordmark">SELL-FIRST</span>
-    </a>
-
-    <nav class="nav-center" aria-label="Demo mode switcher">
-      <a href="/demo/hardware" class="nav-link is-active" aria-current="page">Live Hardware</a>
-      <a href="/demo/sim" class="nav-link">Dataset Simulator</a>
-    </nav>
-
-    <div class="droite header-control-row">
-      <button type="button" class="btn-sm btn-sm--ink" id="btn-toggle-drawer" title="Optional manual photo upload and sensor scaling sliders">Manual Input</button>
-      <button type="button" class="btn-sm btn-sm--danger" id="btn-reset-hw">Reset</button>
-    </div>
-  </header>
-
-  <!-- Mobile Demo Mode Switcher (<= 1024px) -->
-  <nav class="mobile-suite-nav" aria-label="Mobile demo mode switcher">
-    <div class="mobile-suite-pills mobile-suite-pills--2">
-      <a href="/demo/hardware" class="mobile-suite-link is-active">Live Hardware</a>
-      <a href="/demo/sim" class="mobile-suite-link">Dataset Simulator</a>
-    </div>
-  </nav>
-
-  <!-- Compact Live Connection Bar -->
-  <div class="demo-banner-wrap">
-    <div class="demo-banner demo-banner--compact">
-      <div class="demo-banner-left">
-        <span class="mono-tag demo-mode-pill">DEMO · LIVE HARDWARE TESTER</span>
-        <span class="link-pill" id="serial-link-pill" title="USB serial connection to ESP32-CAM, BMP280, MQ-135 and HX711">
-          <span class="dot" aria-hidden="true"></span>
-          <span id="serial-link-text">USB Disconnected</span>
-        </span>
-      </div>
-      <div class="demo-banner-right">
-        <span class="mono-tag tabular" id="hw-source-tag" style="color:var(--muted);">SOURCE: IDLE</span>
-      </div>
-    </div>
-  </div>
+  <!-- Centralized Zone 2 Demo Sandbox Shell -->
+  <!-- @SHELL:DEMO_HEADER -->
 
   <!-- Optional Slide-Over Side Drawer (Upload Photo + Manual Environmental Scaling) -->
   <div id="drawer-backdrop" class="side-drawer-backdrop hidden" aria-hidden="true"></div>
@@ -291,6 +246,6 @@
     </section>
   </main>
 
-  <script src="/static/js/demo_hardware.js?v=20261205c"></script>
+  <script src="/static/js/demo_hardware.js?v=@DEMO_ASSET_VERSION"></script>
 </body>
 </html>

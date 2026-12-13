@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="/shared/theme.css">
-  <link rel="stylesheet" href="/landing/landing.css">
+  <link rel="stylesheet" href="/shared/theme.css?v=@PUBLIC_ASSET_VERSION">
+  <link rel="stylesheet" href="/landing/landing.css?v=@PUBLIC_ASSET_VERSION">
 
   <!-- Three.js 0.160.0 ES Module Import Map -->
   <script type="importmap">
@@ -49,37 +49,8 @@
   <!-- 6.2 Flood Wipe Layer -->
   <div id="wipe" aria-hidden="true"></div>
 
-  <!-- 6.3 Floating Pill Header -->
-  <header class="header" id="site-header">
-    <a href="/" class="gauche brand-lockup" id="brand-wordmark" aria-label="SELL-FIRST Home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 28 28" fill="none">
-          <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
-          <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
-          <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
-        </svg>
-      </span>
-      <span class="wordmark">SELL-FIRST</span>
-    </a>
-
-    <nav class="nav-center" aria-label="Section navigation">
-      <a href="#story" class="nav-link">How it works</a>
-      <a href="/demo/hardware" class="nav-link" id="nav-demo-hardware">Live Hardware</a>
-      <a href="/demo/sim" class="nav-link" id="btn-demo-mode">Dataset Simulator</a>
-    </nav>
-
-    <div class="droite">
-      <a href="/demo/sim" class="pillBtn pillBtn--glass nav-mobile-demo">Demo</a>
-      <a href="/login" class="pillBtn pillBtn--ink pillBtn--cta" id="btn-open-dashboard">
-        <span>Vendor login</span>
-        <span class="cta-disc" aria-hidden="true">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10"/>
-          </svg>
-        </span>
-      </a>
-    </div>
-  </header>
+  <!-- 6.3 Floating Pill Header (Centralized Zone 1 Public Shell) -->
+  <!-- @SHELL:PUBLIC_HEADER -->
 
   <!-- 6.4 Hero & Story Wrapper -->
   <div class="homeFond">
@@ -421,6 +392,6 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
-  <script type="module" src="/landing/landing.js"></script>
+  <script type="module" src="/landing/landing.js?v=@PUBLIC_ASSET_VERSION"></script>
 </body>
 </html>

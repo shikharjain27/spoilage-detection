@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="/shared/theme.css">
-  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <link rel="stylesheet" href="/shared/theme.css?v=@APP_ASSET_VERSION">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=@APP_ASSET_VERSION">
+  <link rel="modulepreload" href="/shared/layout_shell.js?v=@APP_ASSET_VERSION">
 
   <script type="importmap">
   {
@@ -27,82 +28,19 @@
 
   <div class="grain-overlay" aria-hidden="true"></div>
 
-  <!-- Top Bar -->
-  <header class="dash-header" id="dash-header">
-    <div class="dash-header-row">
-      <a href="/" class="brand-lockup" aria-label="SELL-FIRST Home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" fill="none">
-            <rect x="2" y="2" width="24" height="24" rx="8" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
-            <path d="M9.5 19.5C9.5 13 13.5 8.5 20 8.5C20 15 16 19.5 9.5 19.5Z" fill="currentColor"/>
-            <circle cx="19.5" cy="19" r="2.2" fill="var(--deep)"/>
-          </svg>
-        </span>
-        <span class="wordmark dash-wordmark">SELL-FIRST</span>
-      </a>
-
-      <div class="dash-actions">
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button type="button" class="lang-btn" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="hi">हि</button>
-          <button type="button" class="lang-btn" data-lang="kn">ಕ</button>
-        </div>
-
-        <button type="button" class="bell-btn" id="btn-bell" aria-label="Alerts">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-          </svg>
-          <span id="unread-count" class="tabular-nums">0</span>
-        </button>
-
-        <button type="button" class="pillBtn pillBtn--ink dash-action-pill" id="btn-logout">Sign out</button>
-      </div>
-    </div>
-
-    <div class="meta-strip">
-      <span class="source-badge mono-label" id="source-badge">LIVE WAREHOUSE</span>
-      <span id="last-updated-text" class="tabular-nums">No hardware readings yet</span>
-    </div>
-  </header>
+  <!-- Centralized Zone 3 Authenticated App Header -->
+  <!-- @SHELL:APP_HEADER -->
 
   <!-- Dashboard Shell -->
   <div class="dash-shell">
-    <nav class="nav-rail" aria-label="Dashboard navigation">
-      <button type="button" class="nav-item active" data-route="/">
-        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/>
-        </svg>
-        <span data-i18n="nav_home">Home</span>
-      </button>
-      <button type="button" class="nav-item" data-route="/batches">
-        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-          <path d="M3.3 7l8.7 5 8.7-5M12 22V12"/>
-        </svg>
-        <span data-i18n="nav_batches">Batches</span>
-      </button>
-      <button type="button" class="nav-item" data-route="/alerts">
-        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-        </svg>
-        <span data-i18n="nav_alerts">Alerts</span>
-      </button>
-      <button type="button" class="nav-item" data-route="/settings">
-        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-        <span>Settings</span>
-      </button>
-    </nav>
+    <!-- Centralized Zone 3 Persistent Nav Rail -->
+    <!-- @SHELL:APP_NAV_RAIL -->
 
     <main id="main-content" aria-live="polite"></main>
   </div>
 
-  <script src="/static/js/i18n.js"></script>
-  <script src="/static/js/api.js"></script>
-  <script type="module" src="/static/js/app.js"></script>
+  <script src="/static/js/i18n.js?v=@APP_ASSET_VERSION"></script>
+  <script src="/static/js/api.js?v=@APP_ASSET_VERSION"></script>
+  <script type="module" src="/static/js/app.js?v=@APP_ASSET_VERSION"></script>
 </body>
 </html>

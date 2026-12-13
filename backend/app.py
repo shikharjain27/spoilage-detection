@@ -18,10 +18,20 @@ from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 from PIL import Image
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query, Header
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect, Query, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from backend.layout_shells import (
+    APP_ASSET_VERSION,
+    DEMO_ASSET_VERSION,
+    PUBLIC_ASSET_VERSION,
+    render_app_header,
+    render_app_nav_rail,
+    render_demo_shell,
+    render_page,
+    render_public_shell,
+)
 from sqlalchemy.orm import Session
 
 from backend.config import settings
@@ -155,6 +165,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+_NO_CACHE_EXACT_PATHS = {"/", "/app", "/app.html", "/login", "/demo", "/demo/hardware", "/demo/sim"}
+_NO_CACHE_PREFIXES = ("/static/", "/shared/", "/assets/", "/landing/")
+
+
+@app.middleware("http")
+async def add_no_cache_headers(request: Request, call_next):
+    """Disable aggressive browser caching on HTML, JS, CSS, and static assets."""
+    response = await call_next(request)
+    path = request.url.path
+    content_type = (response.headers.get("content-type") or "").lower()
+    if (
+        path in _NO_CACHE_EXACT_PATHS
+        or path.startswith(_NO_CACHE_PREFIXES)
+        or content_type.startswith(("text/html", "text/css", "application/javascript", "text/javascript"))
+    ):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 app.include_router(demo_hardware_router)
 app.include_router(demo_sim_router)
 app.include_router(core_v1_router)
@@ -169,29 +199,44 @@ app.mount("/landing", StaticFiles(directory=str(DASHBOARD_DIR / "landing")), nam
 @app.get("/", include_in_schema=False)
 def serve_landing():
     """Serve the cinematic SELL-FIRST landing page."""
-    index_file = DASHBOARD_DIR / "index.html"
-    if not index_file.exists():
-        raise HTTPException(status_code=404, detail="Landing index.html not found")
-    return FileResponse(index_file)
+    return render_page(
+        DASHBOARD_DIR / "index.html",
+        {
+            "<!-- @SHELL:PUBLIC_HEADER -->": render_public_shell("landing"),
+            "@PUBLIC_ASSET_VERSION": PUBLIC_ASSET_VERSION,
+        },
+    )
 
 
 @app.get("/login", include_in_schema=False)
 def serve_login():
     """Serve the Core Product vendor login & registration portal."""
-    login_file = DASHBOARD_DIR / "login.html"
-    if not login_file.exists():
-        raise HTTPException(status_code=404, detail="login.html not found")
-    return FileResponse(login_file)
+    return render_page(
+        DASHBOARD_DIR / "login.html",
+        {
+            "<!-- @SHELL:AUTH_HEADER -->": render_public_shell("login"),
+            "@PUBLIC_ASSET_VERSION": PUBLIC_ASSET_VERSION,
+        },
+    )
 
 
 @app.get("/app", include_in_schema=False)
-@app.get("/app.html", include_in_schema=False)
 def serve_dashboard_app():
     """Serve the authenticated Core Product SELL-FIRST dashboard."""
-    app_file = DASHBOARD_DIR / "app.html"
-    if not app_file.exists():
-        raise HTTPException(status_code=404, detail="Dashboard app.html not found")
-    return FileResponse(app_file)
+    return render_page(
+        DASHBOARD_DIR / "app.html",
+        {
+            "<!-- @SHELL:APP_HEADER -->": render_app_header(),
+            "<!-- @SHELL:APP_NAV_RAIL -->": render_app_nav_rail(),
+            "@APP_ASSET_VERSION": APP_ASSET_VERSION,
+        },
+    )
+
+
+@app.get("/app.html", include_in_schema=False)
+def redirect_legacy_app_html():
+    """Redirect legacy /app.html to canonical /app."""
+    return RedirectResponse(url="/app", status_code=302)
 
 
 @app.get("/demo", include_in_schema=False)
@@ -203,19 +248,25 @@ def serve_demo():
 @app.get("/demo/hardware", include_in_schema=False)
 def serve_demo_hardware():
     """Serve Section A: Live Hardware Spoilage Tester."""
-    hw_file = DASHBOARD_DIR / "demo_hardware.html"
-    if not hw_file.exists():
-        raise HTTPException(status_code=404, detail="demo_hardware.html not found")
-    return FileResponse(hw_file)
+    return render_page(
+        DASHBOARD_DIR / "demo_hardware.html",
+        {
+            "<!-- @SHELL:DEMO_HEADER -->": render_demo_shell("hardware"),
+            "@DEMO_ASSET_VERSION": DEMO_ASSET_VERSION,
+        },
+    )
 
 
 @app.get("/demo/sim", include_in_schema=False)
 def serve_demo_sim():
     """Serve Section B: Accelerated Multi-Batch Simulation."""
-    sim_file = DASHBOARD_DIR / "demo_sim.html"
-    if not sim_file.exists():
-        raise HTTPException(status_code=404, detail="demo_sim.html not found")
-    return FileResponse(sim_file)
+    return render_page(
+        DASHBOARD_DIR / "demo_sim.html",
+        {
+            "<!-- @SHELL:DEMO_HEADER -->": render_demo_shell("sim"),
+            "@DEMO_ASSET_VERSION": DEMO_ASSET_VERSION,
+        },
+    )
 
 
 # --- System Status Endpoints ---
